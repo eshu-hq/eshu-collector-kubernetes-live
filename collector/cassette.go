@@ -296,9 +296,9 @@ func replayScope(scope Scope) (CollectedSnapshot, error) {
 		envelopes = append(envelopes, replayEnvelope(scope, fct))
 	}
 	partial := countWarnings(envelopes) > 0
-	freshness := "complete"
-	if partial {
-		freshness = "partial"
+	freshness, err := snapshotFreshnessHint(partial, envelopes)
+	if err != nil {
+		return CollectedSnapshot{}, fmt.Errorf("build replay freshness hint: %w", err)
 	}
 	generationValue := GenerationInfo{
 		ScopeID:       scope.ScopeID,

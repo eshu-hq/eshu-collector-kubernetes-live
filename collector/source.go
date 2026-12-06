@@ -4,9 +4,14 @@
 package collector
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +28,8 @@ import (
 //     ToSDKResult in sdkresult.go.
 //   - scope.IngestionScope / scope.ScopeGeneration -> local ScopeInfo /
 //     GenerationInfo with identical literal values ("cluster", "pending",
-//     "snapshot", freshness "complete"/"partial"). The in-tree
+//     "snapshot") and a content-digest freshness hint
+//     ("complete:<sha256>" / "partial:<sha256>"). The in-tree
 //     ValidateForScope consistency check is dropped: the values are built
 //     from the same scope/generation IDs by construction, so it holds
 //     vacuously; the proof asserts the shared IDs per fact.
@@ -166,8 +172,11 @@ func (s *Source) collectCluster(ctx context.Context, config Config, target Clust
 		return CollectedSnapshot{}, err
 	}
 
-	scopeValue, generationValue := s.scopeAndGeneration(target, observedAt, builder.partial)
 	envelopes := builder.envelopes
+	scopeValue, generationValue, err := s.scopeAndGeneration(target, observedAt, builder.partial, envelopes)
+	if err != nil {
+		return CollectedSnapshot{}, fmt.Errorf("build snapshot generation: %w", err)
+	}
 	if s.Logger != nil {
 		s.Logger.InfoContext(
 			ctx, "kubernetes live snapshot completed",
@@ -176,6 +185,7 @@ func (s *Source) collectCluster(ctx context.Context, config Config, target Clust
 			slog.String("generation_id", generationValue.GenerationID),
 			slog.String("cluster_id", target.ClusterID),
 			slog.Bool("partial", builder.partial),
+			slog.String("freshness_hint", generationValue.FreshnessHint),
 			slog.Int("fact_count", len(envelopes)),
 			slog.Float64("duration_seconds", time.Since(start).Seconds()),
 		)
@@ -188,13 +198,18 @@ func (s *Source) collectCluster(ctx context.Context, config Config, target Clust
 	}, nil
 }
 
-func (s *Source) scopeAndGeneration(target ClusterTarget, observedAt time.Time, partial bool) (ScopeInfo, GenerationInfo) {
+func (s *Source) scopeAndGeneration(
+	target ClusterTarget,
+	observedAt time.Time,
+	partial bool,
+	envelopes []Envelope,
+) (ScopeInfo, GenerationInfo, error) {
 	// ClusterScopeID only fails on a blank cluster id, which validated()
 	// already rejects; the scope id is total here by construction.
 	scopeID, _ := ClusterScopeID(target.ClusterID)
-	freshness := "complete"
-	if partial {
-		freshness = "partial"
+	freshness, err := snapshotFreshnessHint(partial, envelopes)
+	if err != nil {
+		return ScopeInfo{}, GenerationInfo{}, err
 	}
 	generationID := clusterGenerationID(target.ClusterID, observedAt)
 	metadata := map[string]string{"cluster_id": target.ClusterID}
@@ -221,7 +236,65 @@ func (s *Source) scopeAndGeneration(target ClusterTarget, observedAt time.Time, 
 		TriggerKind:   "snapshot",
 		FreshnessHint: freshness,
 	}
-	return scopeValue, generationValue
+	return scopeValue, generationValue, nil
+}
+
+type canonicalFreshnessFact struct {
+	FactKind      string         `json:"fact_kind"`
+	SchemaVersion string         `json:"schema_version"`
+	StableFactKey string         `json:"stable_fact_key"`
+	IsTombstone   bool           `json:"is_tombstone,omitempty"`
+	Payload       map[string]any `json:"payload"`
+}
+
+// snapshotFreshnessHint computes a deterministic SHA-256 content digest over
+// the sorted canonical fact keys and payloads, prefixed by the coverage state
+// ("complete:<sha256>" or "partial:<sha256>").
+//
+// Timestamps (ObservedAt), run-scoped IDs (GenerationID, FactID, SourceRef),
+// and fencing tokens are excluded so identical cluster state polled at a later
+// instant yields the same hint. For secrets_iam_coverage_warning, whose
+// StableFactKey incorporates GenerationID, the key is omitted from the digest
+// input because the payload already carries every semantic warning field.
+func snapshotFreshnessHint(partial bool, envelopes []Envelope) (string, error) {
+	entries := make([][]byte, 0, len(envelopes))
+	for _, env := range envelopes {
+		raw, err := json.Marshal(canonicalFreshnessFact{
+			FactKind:      env.FactKind,
+			SchemaVersion: env.SchemaVersion,
+			StableFactKey: canonicalFreshnessKey(env),
+			IsTombstone:   env.IsTombstone,
+			Payload:       env.Payload,
+		})
+		if err != nil {
+			return "", fmt.Errorf("marshal freshness fact %q: %w", env.FactKind, err)
+		}
+		entries = append(entries, raw)
+	}
+	slices.SortFunc(entries, bytes.Compare)
+
+	hasher := sha256.New()
+	_, _ = hasher.Write([]byte{'['})
+	for i, entry := range entries {
+		if i > 0 {
+			_, _ = hasher.Write([]byte{','})
+		}
+		_, _ = hasher.Write(entry)
+	}
+	_, _ = hasher.Write([]byte{']'})
+
+	prefix := "complete"
+	if partial {
+		prefix = "partial"
+	}
+	return prefix + ":" + hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+func canonicalFreshnessKey(env Envelope) string {
+	if env.FactKind == SecretsIAMCoverageWarningFactKind {
+		return ""
+	}
+	return env.StableFactKey
 }
 
 func (s *Source) recordAPICall(ctx context.Context, operation string, call func(context.Context) error) error {

@@ -166,9 +166,7 @@ func TestPortedSourceHappyPathEmitsTypedFacts(t *testing.T) {
 	if collected.Scope.CollectorKind != CollectorKind {
 		t.Fatalf("CollectorKind = %q, want kubernetes_live", collected.Scope.CollectorKind)
 	}
-	if collected.Generation.FreshnessHint != "complete" {
-		t.Fatalf("FreshnessHint = %q, want complete", collected.Generation.FreshnessHint)
-	}
+	assertFreshnessHintFormat(t, collected.Generation.FreshnessHint, "complete")
 
 	envs := collected.Envelopes
 	if got := portedCountKind(envs, KubernetesPodTemplateFactKind); got != 3 {
@@ -403,9 +401,7 @@ func TestPortedSourceRBACForbiddenListEmitsCoverageWarning(t *testing.T) {
 	if !ok {
 		t.Fatalf("Next() ok = false, want true")
 	}
-	if collected.Generation.FreshnessHint != "partial" {
-		t.Fatalf("FreshnessHint = %q, want partial", collected.Generation.FreshnessHint)
-	}
+	assertFreshnessHintFormat(t, collected.Generation.FreshnessHint, "partial")
 	envs := collected.Envelopes
 	if got := portedCountKind(envs, SecretsIAMCoverageWarningFactKind); got != 1 {
 		t.Fatalf("secrets/IAM coverage warnings = %d, want 1", got)
