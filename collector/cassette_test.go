@@ -280,9 +280,7 @@ func TestReplayedWarningScopeIsPartial(t *testing.T) {
 	if !snapshot.Partial {
 		t.Fatal("warning scope is not partial, want partial (warning facts replayed)")
 	}
-	if snapshot.Generation.FreshnessHint != "partial" {
-		t.Fatalf("FreshnessHint = %q, want partial", snapshot.Generation.FreshnessHint)
-	}
+	assertFreshnessHintFormat(t, snapshot.Generation.FreshnessHint, "partial")
 	if len(snapshot.Envelopes) != 2 {
 		t.Fatalf("envelopes = %d, want 2", len(snapshot.Envelopes))
 	}

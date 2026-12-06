@@ -295,9 +295,7 @@ func TestExtractedHostileInputs(t *testing.T) {
 	if !ok {
 		t.Fatal("hostile Next() ok = false, want the parity-hostile scope")
 	}
-	if hostile.Generation.FreshnessHint != "partial" {
-		t.Fatalf("FreshnessHint = %q, want partial", hostile.Generation.FreshnessHint)
-	}
+	assertFreshnessHintFormat(t, hostile.Generation.FreshnessHint, "partial")
 	envelopes := hostile.Envelopes
 
 	reasons := map[string]int{}
