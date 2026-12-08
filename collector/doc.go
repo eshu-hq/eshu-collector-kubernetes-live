@@ -23,6 +23,16 @@
 // carry key names only. Secret facts are never read from the API: a
 // SecretMetadataProvider (default InferredSecretMetadataProvider) derives them
 // from the Secret names the snapshot already observed, keyed on
-// SecretObjectID. A forbidden or unserved family degrades to a scoped
-// warning and a partial generation.
+// SecretObjectID; a provider that reports one Secret twice is merged into a
+// single fact. A forbidden or unserved family degrades to a scoped warning and
+// a partial generation.
+//
+// Service and Ingress annotations pass only an exact-key allowlist
+// (FilterServiceAnnotations, FilterIngressAnnotations), never a prefix, so
+// credential-bearing controller annotations such as
+// alb.ingress.kubernetes.io/auth-idp-oidc never reach a fact. Every emitted
+// label, selector, and annotation map drops keys the SDK classifies as
+// sensitive-shaped (for example secrets-store.csi.k8s.io/used) instead of
+// letting the result validator reject the snapshot; selector matching reads
+// the raw maps first, so relationships are unaffected.
 package collector

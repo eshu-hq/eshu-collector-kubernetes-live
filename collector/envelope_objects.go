@@ -256,54 +256,91 @@ func nonZeroInt32(value int32) *int32 {
 	return &value
 }
 
-// annotationAllowlist is a fixed set of exact keys and key prefixes.
-type annotationAllowlist struct {
-	exact    map[string]struct{}
-	prefixes []string
+// annotationAllowlist is a fixed set of exact annotation keys. There is
+// deliberately no prefix matching: controller annotation namespaces mix
+// routing metadata with credentials (alb.ingress.kubernetes.io/auth-idp-oidc
+// carries a JSON clientSecret), so every emitted key is named individually.
+type annotationAllowlist map[string]struct{}
+
+func newAnnotationAllowlist(keys ...string) annotationAllowlist {
+	out := make(annotationAllowlist, len(keys))
+	for _, key := range keys {
+		out[key] = struct{}{}
+	}
+	return out
 }
 
-var serviceAnnotationAllowlist = annotationAllowlist{
-	exact: map[string]struct{}{
-		"external-dns.alpha.kubernetes.io/hostname": {},
-		"argocd.argoproj.io/tracking-id":            {},
-	},
-	prefixes: []string{"service.beta.kubernetes.io/aws-load-balancer-", "app.kubernetes.io/"},
+// sharedAnnotationKeys are the DNS, GitOps tracking, and recommended app
+// labels-as-annotations both Services and Ingresses may carry.
+var sharedAnnotationKeys = []string{
+	"external-dns.alpha.kubernetes.io/hostname",
+	"argocd.argoproj.io/tracking-id",
+	"app.kubernetes.io/name",
+	"app.kubernetes.io/instance",
+	"app.kubernetes.io/part-of",
+	"app.kubernetes.io/version",
 }
 
-var ingressAnnotationAllowlist = annotationAllowlist{
-	exact: map[string]struct{}{
-		"kubernetes.io/ingress.class":               {},
-		"external-dns.alpha.kubernetes.io/hostname": {},
-		"cert-manager.io/cluster-issuer":            {},
-		"argocd.argoproj.io/tracking-id":            {},
-	},
-	prefixes: []string{"alb.ingress.kubernetes.io/", "app.kubernetes.io/"},
-}
+var serviceAnnotationAllowlist = newAnnotationAllowlist(append([]string{
+	"service.beta.kubernetes.io/aws-load-balancer-type",
+	"service.beta.kubernetes.io/aws-load-balancer-scheme",
+	"service.beta.kubernetes.io/aws-load-balancer-nlb-target-type",
+	"service.beta.kubernetes.io/aws-load-balancer-internal",
+	"service.beta.kubernetes.io/aws-load-balancer-name",
+	"service.beta.kubernetes.io/aws-load-balancer-ssl-cert",
+	"service.beta.kubernetes.io/aws-load-balancer-ssl-ports",
+	"service.beta.kubernetes.io/aws-load-balancer-backend-protocol",
+	"service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled",
+	"service.beta.kubernetes.io/aws-load-balancer-subnets",
+}, sharedAnnotationKeys...)...)
 
-// FilterServiceAnnotations restricts a Service's annotations to the AWS load
-// balancer, external-dns, ArgoCD tracking, and app.kubernetes.io keys.
-// Annotation values are unbounded (last-applied-configuration can embed a
-// whole manifest), so nothing outside the allowlist may reach a fact.
+var ingressAnnotationAllowlist = newAnnotationAllowlist(append([]string{
+	"kubernetes.io/ingress.class",
+	"cert-manager.io/cluster-issuer",
+	"cert-manager.io/issuer",
+	"alb.ingress.kubernetes.io/scheme",
+	"alb.ingress.kubernetes.io/target-type",
+	"alb.ingress.kubernetes.io/load-balancer-name",
+	"alb.ingress.kubernetes.io/group.name",
+	"alb.ingress.kubernetes.io/group.order",
+	"alb.ingress.kubernetes.io/listen-ports",
+	"alb.ingress.kubernetes.io/certificate-arn",
+	"alb.ingress.kubernetes.io/ssl-policy",
+	"alb.ingress.kubernetes.io/backend-protocol",
+	"alb.ingress.kubernetes.io/subnets",
+	"alb.ingress.kubernetes.io/security-groups",
+	"alb.ingress.kubernetes.io/healthcheck-path",
+	"alb.ingress.kubernetes.io/load-balancer-attributes",
+	"alb.ingress.kubernetes.io/tags",
+}, sharedAnnotationKeys...)...)
+
+// FilterServiceAnnotations restricts a Service's annotations to an exact-key
+// allowlist of AWS load balancer, external-dns, ArgoCD tracking, and
+// app.kubernetes.io routing metadata. Annotation values are unbounded
+// (last-applied-configuration can embed a whole manifest), so nothing outside
+// the allowlist may reach a fact.
 func FilterServiceAnnotations(input map[string]string) map[string]string {
 	return serviceAnnotationAllowlist.filter(input)
 }
 
-// FilterIngressAnnotations restricts an Ingress's annotations to the ALB
-// controller, ingress class, external-dns, cert-manager issuer, ArgoCD
-// tracking, and app.kubernetes.io keys.
+// FilterIngressAnnotations restricts an Ingress's annotations to an exact-key
+// allowlist of ALB controller routing and load balancer settings, ingress
+// class, external-dns, cert-manager issuer, ArgoCD tracking, and
+// app.kubernetes.io keys. ALB auth annotations (auth-idp-oidc,
+// auth-idp-cognito) are never collected.
 func FilterIngressAnnotations(input map[string]string) map[string]string {
 	return ingressAnnotationAllowlist.filter(input)
 }
 
 // filter returns the allowlisted subset, or nil when none matches. A key the
-// SDK classifies as sensitive-shaped (for example app.kubernetes.io/token) is
-// dropped even inside an allowed prefix: the result validator rejects such a
-// key anywhere in a payload, which would fail the whole cluster snapshot.
+// SDK classifies as sensitive-shaped is dropped even when allowlisted: the
+// result validator rejects such a key anywhere in a payload, which would fail
+// the whole cluster snapshot.
 func (a annotationAllowlist) filter(input map[string]string) map[string]string {
 	var out map[string]string
 	for key, value := range input {
 		key = strings.TrimSpace(key)
-		if !a.allows(key) || sdkcollector.IsSensitiveKeyName(key) {
+		if _, ok := a[key]; !ok || sdkcollector.IsSensitiveKeyName(key) {
 			continue
 		}
 		if out == nil {
@@ -312,16 +349,4 @@ func (a annotationAllowlist) filter(input map[string]string) map[string]string {
 		out[key] = value
 	}
 	return out
-}
-
-func (a annotationAllowlist) allows(key string) bool {
-	if _, ok := a.exact[key]; ok {
-		return true
-	}
-	for _, prefix := range a.prefixes {
-		if strings.HasPrefix(key, prefix) && len(key) > len(prefix) {
-			return true
-		}
-	}
-	return false
 }

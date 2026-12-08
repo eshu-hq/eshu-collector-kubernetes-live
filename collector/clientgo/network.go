@@ -6,6 +6,7 @@ package clientgo
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
@@ -82,11 +83,14 @@ func serviceObject(svc *corev1.Service) collector.ServiceObject {
 }
 
 func ingressObject(ing *networkingv1.Ingress) collector.IngressObject {
+	// A nil or whitespace-only spec.ingressClassName falls back to the legacy
+	// kubernetes.io/ingress.class annotation.
 	class := ""
 	if ing.Spec.IngressClassName != nil {
-		class = *ing.Spec.IngressClassName
-	} else {
-		class = ing.Annotations["kubernetes.io/ingress.class"]
+		class = strings.TrimSpace(*ing.Spec.IngressClassName)
+	}
+	if class == "" {
+		class = strings.TrimSpace(ing.Annotations["kubernetes.io/ingress.class"])
 	}
 	var hostnames, tlsSecrets []string
 	var paths []collector.IngressPathSummary

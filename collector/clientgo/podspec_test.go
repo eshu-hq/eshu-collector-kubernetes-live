@@ -5,7 +5,9 @@ package clientgo
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -18,7 +20,9 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
+	kubelive "github.com/eshu-hq/eshu-collector-kubernetes-live"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 func enrichedPod() *corev1.Pod {
@@ -109,6 +113,106 @@ func TestAdapterMapsPodSpecEnrichment(t *testing.T) {
 	}
 }
 
+// projectedEphemeralPod references Secrets and ConfigMaps only through a
+// projected volume and an ephemeral (debug) container.
+func projectedEphemeralPod() *corev1.Pod {
+	secretRef := func(name string) corev1.LocalObjectReference { return corev1.LocalObjectReference{Name: name} }
+	return &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "debug-1", UID: "uid-debug"},
+		Spec: corev1.PodSpec{
+			Containers: []corev1.Container{{Name: "app", Image: "web:1"}},
+			EphemeralContainers: []corev1.EphemeralContainer{{EphemeralContainerCommon: corev1.EphemeralContainerCommon{
+				Name: "debugger", Image: "busybox:1",
+				Env: []corev1.EnvVar{
+					{Name: "S", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{LocalObjectReference: secretRef("eph-secret"), Key: "k"}}},
+					{Name: "C", ValueFrom: &corev1.EnvVarSource{ConfigMapKeyRef: &corev1.ConfigMapKeySelector{LocalObjectReference: secretRef("eph-config"), Key: "k"}}},
+				},
+				EnvFrom: []corev1.EnvFromSource{
+					{SecretRef: &corev1.SecretEnvSource{LocalObjectReference: secretRef("eph-envfrom-secret")}},
+					{ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: secretRef("eph-envfrom-config")}},
+				},
+			}}},
+			Volumes: []corev1.Volume{{Name: "bundle", VolumeSource: corev1.VolumeSource{Projected: &corev1.ProjectedVolumeSource{
+				Sources: []corev1.VolumeProjection{
+					{Secret: &corev1.SecretProjection{LocalObjectReference: secretRef("proj-secret")}},
+					{ConfigMap: &corev1.ConfigMapProjection{LocalObjectReference: secretRef("proj-config")}},
+					{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{Path: "token"}},
+				},
+			}}}},
+		},
+	}
+}
+
+// TestProjectedAndEphemeralRefsReachFactsAndSecretMetadata proves projected
+// volume sources and ephemeral containers populate secret_refs and
+// configmap_refs on the adapter view, the pod_template fact, and the inferred
+// secret_metadata facts.
+func TestProjectedAndEphemeralRefsReachFactsAndSecretMetadata(t *testing.T) {
+	t.Parallel()
+
+	client := fake.NewClientset(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "shop", UID: "uid-ns"}}, projectedEphemeralPod())
+	pods, err := NewAdapter(client).ListPods(context.Background())
+	if err != nil || len(pods.Items) != 1 {
+		t.Fatalf("ListPods() = %d items, err %v", len(pods.Items), err)
+	}
+	wantSecrets := []string{"eph-envfrom-secret", "eph-secret", "proj-secret"}
+	wantConfigMaps := []string{"eph-config", "eph-envfrom-config", "proj-config"}
+	if got := sortedCopy(pods.Items[0].SecretRefs); !reflect.DeepEqual(got, wantSecrets) {
+		t.Errorf("SecretRefs = %v, want %v", got, wantSecrets)
+	}
+	if got := sortedCopy(pods.Items[0].ConfigMapRefs); !reflect.DeepEqual(got, wantConfigMaps) {
+		t.Errorf("ConfigMapRefs = %v, want %v", got, wantConfigMaps)
+	}
+
+	handler := kubelive.Handler{
+		ClientFactory: collector.ClientFactoryFunc(func(context.Context, collector.ClusterTarget) (collector.Client, error) {
+			return NewAdapter(client), nil
+		}),
+	}
+	result, err := handler.Handle(context.Background(), kubelive.Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1, Claim: canaryClaim(t), Contract: kubelive.Contract(),
+		Config: map[string]any{"cluster_id": "canary-cluster", "source_uri": "https://kubernetes.default.svc"},
+	})
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if result.State != sdk.ResultComplete {
+		t.Fatalf("State = %q, statuses %+v; want complete", result.State, result.Statuses)
+	}
+	podTemplates := 0
+	var secretNames []string
+	for _, fact := range result.Facts {
+		raw, _ := json.Marshal(fact.Payload)
+		var payload struct {
+			Name          string   `json:"name"`
+			SecretRefs    []string `json:"secret_refs"`
+			ConfigMapRefs []string `json:"configmap_refs"`
+		}
+		_ = json.Unmarshal(raw, &payload)
+		switch fact.Kind {
+		case kubelive.FactKindSecretMetadata:
+			secretNames = append(secretNames, payload.Name)
+		case kubelive.FactKindPodTemplate:
+			podTemplates++
+			if !reflect.DeepEqual(payload.SecretRefs, wantSecrets) || !reflect.DeepEqual(payload.ConfigMapRefs, wantConfigMaps) {
+				t.Errorf("pod_template refs = %v / %v, want %v / %v", payload.SecretRefs, payload.ConfigMapRefs, wantSecrets, wantConfigMaps)
+			}
+		}
+	}
+	if podTemplates != 1 {
+		t.Errorf("pod_template facts = %d, want 1", podTemplates)
+	}
+	if got := sortedCopy(secretNames); !reflect.DeepEqual(got, wantSecrets) {
+		t.Errorf("secret_metadata names = %v, want %v", got, wantSecrets)
+	}
+}
+
+func sortedCopy(in []string) []string {
+	out := append([]string(nil), in...)
+	sort.Strings(out)
+	return out
+}
+
 func TestPodSecurityContextIsNilWhenUndeclared(t *testing.T) {
 	t.Parallel()
 
@@ -153,7 +257,12 @@ func TestAdapterMapsServiceAndIngressObjects(t *testing.T) {
 		Namespace: "shop", Name: "legacy", UID: "uid-legacy",
 		Annotations: map[string]string{"kubernetes.io/ingress.class": "nginx"},
 	}}
-	adapter := NewAdapter(fake.NewClientset(svc, ing, legacy))
+	blankClass := "   "
+	blank := &networkingv1.Ingress{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "blank", UID: "uid-blank", Annotations: map[string]string{"kubernetes.io/ingress.class": "traefik"}},
+		Spec:       networkingv1.IngressSpec{IngressClassName: &blankClass},
+	}
+	adapter := NewAdapter(fake.NewClientset(svc, ing, legacy, blank))
 	services, _ := adapter.ListServices(context.Background())
 	got := services.Items[0]
 	wantPorts := []collector.ServicePortSummary{
@@ -185,6 +294,9 @@ func TestAdapterMapsServiceAndIngressObjects(t *testing.T) {
 	}
 	if byName["legacy"].IngressClass != "nginx" {
 		t.Errorf("legacy ingress class = %q, want the annotation fallback", byName["legacy"].IngressClass)
+	}
+	if byName["blank"].IngressClass != "traefik" {
+		t.Errorf("whitespace ingressClassName = %q, want the annotation fallback", byName["blank"].IngressClass)
 	}
 }
 

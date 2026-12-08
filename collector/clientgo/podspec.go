@@ -14,51 +14,78 @@ import (
 // env value, no Secret or ConfigMap content, and no condition message.
 
 // podSpecRefs returns the Secret, ConfigMap, and PVC names a pod spec
-// references. Duplicates are left for the emission layer to sort and dedupe.
+// references through init, regular, and ephemeral container env and envFrom,
+// direct and projected volumes, and image pull secrets. Duplicates are left
+// for the emission layer to sort and dedupe.
 func podSpecRefs(spec *corev1.PodSpec) (secrets, configMaps, pvcs []string) {
-	containers := make([]*corev1.Container, 0, len(spec.InitContainers)+len(spec.Containers))
+	r := &refCollector{}
 	for i := range spec.InitContainers {
-		containers = append(containers, &spec.InitContainers[i])
+		r.addEnv(spec.InitContainers[i].Env, spec.InitContainers[i].EnvFrom)
 	}
 	for i := range spec.Containers {
-		containers = append(containers, &spec.Containers[i])
+		r.addEnv(spec.Containers[i].Env, spec.Containers[i].EnvFrom)
 	}
-	for _, container := range containers {
-		for _, env := range container.Env {
-			if env.ValueFrom == nil {
-				continue
-			}
-			if ref := env.ValueFrom.SecretKeyRef; ref != nil {
-				secrets = append(secrets, ref.Name)
-			}
-			if ref := env.ValueFrom.ConfigMapKeyRef; ref != nil {
-				configMaps = append(configMaps, ref.Name)
-			}
-		}
-		for _, envFrom := range container.EnvFrom {
-			if envFrom.SecretRef != nil {
-				secrets = append(secrets, envFrom.SecretRef.Name)
-			}
-			if envFrom.ConfigMapRef != nil {
-				configMaps = append(configMaps, envFrom.ConfigMapRef.Name)
-			}
-		}
+	for i := range spec.EphemeralContainers {
+		common := &spec.EphemeralContainers[i].EphemeralContainerCommon
+		r.addEnv(common.Env, common.EnvFrom)
 	}
-	for _, volume := range spec.Volumes {
-		if volume.Secret != nil {
-			secrets = append(secrets, volume.Secret.SecretName)
-		}
-		if volume.ConfigMap != nil {
-			configMaps = append(configMaps, volume.ConfigMap.Name)
-		}
-		if volume.PersistentVolumeClaim != nil {
-			pvcs = append(pvcs, volume.PersistentVolumeClaim.ClaimName)
-		}
+	for i := range spec.Volumes {
+		r.addVolume(&spec.Volumes[i])
 	}
 	for _, pull := range spec.ImagePullSecrets {
-		secrets = append(secrets, pull.Name)
+		r.secrets = append(r.secrets, pull.Name)
 	}
-	return secrets, configMaps, pvcs
+	return r.secrets, r.configMaps, r.pvcs
+}
+
+// refCollector accumulates referenced object names in discovery order.
+type refCollector struct {
+	secrets, configMaps, pvcs []string
+}
+
+func (r *refCollector) addEnv(env []corev1.EnvVar, envFrom []corev1.EnvFromSource) {
+	for _, entry := range env {
+		if entry.ValueFrom == nil {
+			continue
+		}
+		if ref := entry.ValueFrom.SecretKeyRef; ref != nil {
+			r.secrets = append(r.secrets, ref.Name)
+		}
+		if ref := entry.ValueFrom.ConfigMapKeyRef; ref != nil {
+			r.configMaps = append(r.configMaps, ref.Name)
+		}
+	}
+	for _, source := range envFrom {
+		if source.SecretRef != nil {
+			r.secrets = append(r.secrets, source.SecretRef.Name)
+		}
+		if source.ConfigMapRef != nil {
+			r.configMaps = append(r.configMaps, source.ConfigMapRef.Name)
+		}
+	}
+}
+
+func (r *refCollector) addVolume(volume *corev1.Volume) {
+	if volume.Secret != nil {
+		r.secrets = append(r.secrets, volume.Secret.SecretName)
+	}
+	if volume.ConfigMap != nil {
+		r.configMaps = append(r.configMaps, volume.ConfigMap.Name)
+	}
+	if volume.PersistentVolumeClaim != nil {
+		r.pvcs = append(r.pvcs, volume.PersistentVolumeClaim.ClaimName)
+	}
+	if volume.Projected == nil {
+		return
+	}
+	for _, source := range volume.Projected.Sources {
+		if source.Secret != nil {
+			r.secrets = append(r.secrets, source.Secret.Name)
+		}
+		if source.ConfigMap != nil {
+			r.configMaps = append(r.configMaps, source.ConfigMap.Name)
+		}
+	}
 }
 
 // podSecurityContext summarizes pod-level posture. It is nil when the spec

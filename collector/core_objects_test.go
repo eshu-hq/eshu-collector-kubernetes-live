@@ -237,6 +237,13 @@ func TestAnnotationAllowlistsAreExactAndDropSensitiveKeys(t *testing.T) {
 		"alb.ingress.kubernetes.io/scheme":                    "internet-facing",
 		"cert-manager.io/cluster-issuer":                      "letsencrypt",
 		"kubernetes.io/ingress.class":                         "alb",
+		// Unlisted keys under formerly allowed prefixes must drop: the ALB
+		// controller's auth-idp-oidc embeds a JSON clientSecret, and the other
+		// keys show that no prefix is trusted wholesale.
+		"alb.ingress.kubernetes.io/auth-idp-oidc":                                `{"clientSecret":"CANARY_SECRET_VALUE_DO_NOT_LEAK"}`,
+		"alb.ingress.kubernetes.io/actions.redirect":                             "{}",
+		"app.kubernetes.io/component":                                            "frontend",
+		"service.beta.kubernetes.io/aws-load-balancer-access-log-s3-bucket-name": "logs",
 	}
 	gotService := FilterServiceAnnotations(input)
 	wantService := map[string]string{

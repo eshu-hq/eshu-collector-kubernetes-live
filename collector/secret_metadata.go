@@ -169,10 +169,16 @@ func NewSecretMetadataEnvelope(fc ObjectFactContext, record SecretMetadataRecord
 	return fc.wrap(clusterID, KubernetesSecretMetadataFactKind, objectID, payload)
 }
 
-// addSecretReferences records the Secret names one object references.
+// addSecretReferences records the Secret names one object references. A blank
+// name (an empty optional reference) points at no Secret and is skipped, so
+// no provider ever receives it.
 func (b *generationBuilder) addSecretReferences(referrer ObjectIdentity, names []string) {
 	objectID := referrer.ObjectID()
 	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
 		b.secretRefs = append(b.secretRefs, SecretReference{
 			Namespace:            referrer.Namespace,
 			Name:                 name,
@@ -182,8 +188,8 @@ func (b *generationBuilder) addSecretReferences(referrer ObjectIdentity, names [
 }
 
 // emitSecretMetadata runs the provider over every reference the snapshot
-// observed and appends one fact per returned record, in object_id order so
-// emission order does not depend on the provider.
+// observed and appends one fact per distinct (namespace, name), in object_id
+// order so emission order does not depend on the provider.
 func (b *generationBuilder) emitSecretMetadata(ctx context.Context) error {
 	provider := b.source.secretMetadataProvider()
 	records, err := provider.SecretMetadata(ctx, b.target, b.secretRefs)
@@ -191,6 +197,7 @@ func (b *generationBuilder) emitSecretMetadata(ctx context.Context) error {
 		return fmt.Errorf("secret metadata provider: %w", err)
 	}
 	fc := b.factContext()
+	records = mergeSecretMetadataRecords(records)
 	envelopes := make([]Envelope, 0, len(records))
 	for _, record := range records {
 		envelope, err := NewSecretMetadataEnvelope(fc, record)
@@ -204,6 +211,38 @@ func (b *generationBuilder) emitSecretMetadata(ctx context.Context) error {
 		b.append(ctx, envelope)
 	}
 	return nil
+}
+
+// mergeSecretMetadataRecords collapses records that name the same Secret
+// (trimmed namespace and name) into one, so a provider that reports a Secret
+// twice cannot emit two facts with one object_id. Referencing object IDs are
+// unioned. A live_metadata record outranks an inferred_ref one for the
+// remaining fields; between records of equal rank the first one wins.
+// Records keep their first-seen order; emission sorts by object_id after.
+func mergeSecretMetadataRecords(records []SecretMetadataRecord) []SecretMetadataRecord {
+	index := make(map[string]int, len(records))
+	merged := make([]SecretMetadataRecord, 0, len(records))
+	for _, record := range records {
+		record.Namespace = strings.TrimSpace(record.Namespace)
+		record.Name = strings.TrimSpace(record.Name)
+		key := namespacedName(record.Namespace, record.Name)
+		at, seen := index[key]
+		if !seen {
+			index[key] = len(merged)
+			merged = append(merged, record)
+			continue
+		}
+		refs := append(append([]string(nil), merged[at].ReferencedByObjectIDs...), record.ReferencedByObjectIDs...)
+		if isLiveSecretRecord(record) && !isLiveSecretRecord(merged[at]) {
+			merged[at] = record
+		}
+		merged[at].ReferencedByObjectIDs = sortedUniqueStrings(refs)
+	}
+	return merged
+}
+
+func isLiveSecretRecord(record SecretMetadataRecord) bool {
+	return strings.TrimSpace(record.ObservationSource) == kuberneteslivev1.SecretObservationSourceLiveMetadata
 }
 
 // secretMetadataProvider returns the configured provider, or the inferred

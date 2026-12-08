@@ -6,6 +6,7 @@ package collector
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
@@ -117,6 +118,55 @@ func TestSecretMetadataProviderSwapKeepsSchemaAndObjectID(t *testing.T) {
 	wantField(t, payload, "secret_type", "Opaque")
 	wantField(t, payload, "data_keys", []string{"password", "username"})
 	wantField(t, payload, "referenced_by_object_ids", []string{"a", "b"})
+}
+
+// duplicateProvider reports the same Secret more than once, as a custom
+// provider merging several sources might: an inferred row and a live row for
+// shop/db-creds (one with padded names) with disjoint referencing IDs.
+type duplicateProvider struct{}
+
+func (duplicateProvider) SecretMetadata(context.Context, ClusterTarget, []SecretReference) ([]SecretMetadataRecord, error) {
+	return []SecretMetadataRecord{
+		{Namespace: "shop", Name: "db-creds", ObservationSource: kuberneteslivev1.SecretObservationSourceInferredRef, ReferencedByObjectIDs: []string{"c", "a"}},
+		{Namespace: " shop ", Name: "db-creds ", UID: "uid-secret", ObservationSource: kuberneteslivev1.SecretObservationSourceLiveMetadata, SecretType: "Opaque", ReferencedByObjectIDs: []string{"b", "a"}},
+	}, nil
+}
+
+func TestSecretMetadataDeduplicatesProviderRecords(t *testing.T) {
+	t.Parallel()
+
+	source := portedNewSource(coreObjectsClient())
+	source.SecretMetadata = duplicateProvider{}
+	snapshot, ok, err := source.Next(context.Background())
+	if err != nil || !ok {
+		t.Fatalf("Next() = ok %v, err %v", ok, err)
+	}
+	payload := onlyPayload(t, snapshot.Envelopes, KubernetesSecretMetadataFactKind)
+	wantField(t, payload, "referenced_by_object_ids", []string{"a", "b", "c"})
+	wantField(t, payload, "observation_source", "live_metadata")
+	wantField(t, payload, "uid", "uid-secret")
+	wantField(t, payload, "secret_type", "Opaque")
+}
+
+func TestBlankSecretReferenceNamesNeverReachTheProvider(t *testing.T) {
+	t.Parallel()
+
+	client := coreObjectsClient()
+	client.pods.Items[0].SecretRefs = append(client.pods.Items[0].SecretRefs, "", "   ")
+	provider := &recordingProvider{}
+	source := portedNewSource(client)
+	source.SecretMetadata = provider
+	if _, _, err := source.Next(context.Background()); err != nil {
+		t.Fatalf("Next() error = %v", err)
+	}
+	if len(provider.refs) != 5 {
+		t.Fatalf("provider saw %d refs (%+v), want 5 with blank names skipped", len(provider.refs), provider.refs)
+	}
+	for _, ref := range provider.refs {
+		if strings.TrimSpace(ref.Name) == "" {
+			t.Fatalf("provider received a blank Secret reference: %+v", ref)
+		}
+	}
 }
 
 func TestSecretMetadataProviderErrorFailsTheSnapshot(t *testing.T) {

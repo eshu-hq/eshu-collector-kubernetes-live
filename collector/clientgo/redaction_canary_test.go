@@ -59,7 +59,23 @@ func canaryMeta(namespace, name string) metav1.ObjectMeta {
 			"kubectl.kubernetes.io/last-applied-configuration": `{"kind":"Secret","data":{"p":"` + canary + `"}}`,
 			"example.com/unlisted":                             canary,
 			"app.kubernetes.io/token":                          canary,
+			"alb.ingress.kubernetes.io/auth-idp-oidc":          `{"clientSecret":"` + canary + `"}`,
 		},
+		Labels: sensitiveShapedLabels(),
+	}
+}
+
+// sensitiveShapedLabels returns ordinary Kubernetes, ESO, and CSI label keys
+// that the SDK's key-name heuristic classifies as sensitive, next to one safe
+// label. The collector must drop the sensitive-shaped keys instead of letting
+// the result validator reject the whole cluster snapshot.
+func sensitiveShapedLabels() map[string]string {
+	return map[string]string{
+		"app":                           "web",
+		"app.kubernetes.io/name":        "web",
+		"secrets-store.csi.k8s.io/used": "true",
+		"reconcile.external-secrets.io/created-by": "eso",
+		"example.com/token-rotation":               "weekly",
 	}
 }
 
@@ -89,7 +105,6 @@ func canaryCluster() []runtime.Object {
 	pod := &corev1.Pod{ObjectMeta: canaryMeta("shop", "web-1"), Spec: canaryPodSpec(), Status: corev1.PodStatus{
 		Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue, Message: canary}},
 	}}
-	pod.Labels = labels
 	deploy := &appsv1.Deployment{ObjectMeta: canaryMeta("shop", "web"), Spec: appsv1.DeploymentSpec{
 		Selector: &metav1.LabelSelector{MatchLabels: labels},
 		Template: corev1.PodTemplateSpec{Spec: canaryPodSpec()},
@@ -250,5 +265,57 @@ func TestDegradedNewFamiliesStillValidateOnTheWire(t *testing.T) {
 	}
 	if warnings[kubelive.FactKindWarning] != 5 || warnings[kubelive.FactKindSecretsIAMCoverageWarning] != 5 {
 		t.Fatalf("warnings = %v, want 5 scoped kubernetes_live.warning and 5 posture coverage warnings", warnings)
+	}
+}
+
+// TestSensitiveShapedLabelsAreDroppedNotRejected proves a label key such as
+// secrets-store.csi.k8s.io/used, which trips the SDK key-name heuristic, is
+// dropped from every emitted label map while safe labels survive, so the
+// result validator accepts the snapshot instead of rejecting the cluster.
+func TestSensitiveShapedLabelsAreDroppedNotRejected(t *testing.T) {
+	t.Parallel()
+
+	handler := kubelive.Handler{
+		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
+			return NewAdapter(fake.NewClientset(canaryCluster()...)), nil
+		}),
+	}
+	result, err := handler.Handle(context.Background(), kubelive.Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           canaryClaim(t),
+		Contract:        kubelive.Contract(),
+		Config:          map[string]any{"cluster_id": "canary-cluster", "source_uri": "https://kubernetes.default.svc"},
+	})
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if _, err := sdk.NewValidator(kubelive.Contract()).ValidateResult(result); err != nil {
+		t.Fatalf("ValidateResult() error = %v; sensitive-shaped label keys must be dropped, not fail the snapshot", err)
+	}
+	checked := map[string]int{}
+	for _, fact := range result.Facts {
+		switch fact.Kind {
+		case kubelive.FactKindNode, kubelive.FactKindPodTemplate, kubelive.FactKindService,
+			kubelive.FactKindConfigMapMetadata, kubelive.FactKindPersistentVolumeClaim:
+		default:
+			continue
+		}
+		labels, _ := fact.Payload["labels"].(map[string]string)
+		if labels == nil {
+			raw, _ := json.Marshal(fact.Payload["labels"])
+			_ = json.Unmarshal(raw, &labels)
+		}
+		if labels["app.kubernetes.io/name"] != "web" {
+			t.Errorf("%s labels = %v, want the safe app.kubernetes.io/name label kept", fact.Kind, labels)
+		}
+		for key := range labels {
+			if sdk.IsSensitiveKeyName(key) {
+				t.Errorf("%s labels carry sensitive-shaped key %q", fact.Kind, key)
+			}
+		}
+		checked[fact.Kind]++
+	}
+	if len(checked) != 5 {
+		t.Fatalf("checked kinds = %v, want node, pod_template, service, config_map, and pvc", checked)
 	}
 }

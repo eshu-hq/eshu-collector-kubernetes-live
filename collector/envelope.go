@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 	sdkfactschema "github.com/eshu-hq/eshu-sdk/factschema"
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 
@@ -150,13 +151,26 @@ func NewWarningEnvelope(observation WarningObservation) (Envelope, error) {
 	)
 }
 
+// sortedStringMap copies a label, selector, or annotation map for emission,
+// trimming keys and dropping every key the SDK classifies as sensitive-shaped
+// (sdkcollector.IsSensitiveKeyName). Ordinary keys such as
+// secrets-store.csi.k8s.io/used or reconcile.external-secrets.io/created-by
+// trip that heuristic, and the result validator rejects such a key anywhere
+// in a payload, which would fail the whole cluster snapshot. Selector
+// matching reads the raw observation maps before encoding, so dropping a key
+// here never changes which objects a selector matched. It returns nil when no
+// safe key remains.
 func sortedStringMap(input map[string]string) map[string]string {
-	if len(input) == 0 {
-		return nil
-	}
-	output := make(map[string]string, len(input))
+	var output map[string]string
 	for key, value := range input {
-		output[strings.TrimSpace(key)] = value
+		key = strings.TrimSpace(key)
+		if sdkcollector.IsSensitiveKeyName(key) {
+			continue
+		}
+		if output == nil {
+			output = make(map[string]string, len(input))
+		}
+		output[key] = value
 	}
 	return output
 }
