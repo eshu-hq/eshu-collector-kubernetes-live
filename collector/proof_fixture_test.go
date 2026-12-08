@@ -34,6 +34,13 @@ type fakeClient struct {
 	clusterRoles        ListResult[RBACRoleObject]
 	roleBindings        ListResult[RBACBindingObject]
 	clusterRoleBindings ListResult[RBACBindingObject]
+	nodes               ListResult[NodeObject]
+	pvcs                ListResult[PersistentVolumeClaimObject]
+	pvs                 ListResult[PersistentVolumeObject]
+	configMaps          ListResult[ConfigMapObject]
+	networkPolicies     ListResult[NetworkPolicyObject]
+	hpas                ListResult[HPAObject]
+	pdbs                ListResult[PDBObject]
 }
 
 func (f *fakeClient) PingReadOnly(context.Context) error { return f.pingErr }
@@ -98,6 +105,34 @@ func (f *fakeClient) ListRoleBindings(context.Context) (ListResult[RBACBindingOb
 
 func (f *fakeClient) ListClusterRoleBindings(context.Context) (ListResult[RBACBindingObject], error) {
 	return f.clusterRoleBindings, nil
+}
+
+func (f *fakeClient) ListNodes(context.Context) (ListResult[NodeObject], error) {
+	return f.nodes, nil
+}
+
+func (f *fakeClient) ListPersistentVolumeClaims(context.Context) (ListResult[PersistentVolumeClaimObject], error) {
+	return f.pvcs, nil
+}
+
+func (f *fakeClient) ListPersistentVolumes(context.Context) (ListResult[PersistentVolumeObject], error) {
+	return f.pvs, nil
+}
+
+func (f *fakeClient) ListConfigMaps(context.Context) (ListResult[ConfigMapObject], error) {
+	return f.configMaps, nil
+}
+
+func (f *fakeClient) ListNetworkPolicies(context.Context) (ListResult[NetworkPolicyObject], error) {
+	return f.networkPolicies, nil
+}
+
+func (f *fakeClient) ListHorizontalPodAutoscalers(context.Context) (ListResult[HPAObject], error) {
+	return f.hpas, nil
+}
+
+func (f *fakeClient) ListPodDisruptionBudgets(context.Context) (ListResult[PDBObject], error) {
+	return f.pdbs, nil
 }
 
 func factoryFor(client Client) ClientFactory {

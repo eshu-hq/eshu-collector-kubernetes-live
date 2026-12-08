@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
+package clientgo
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
+	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
+	policyv1 "k8s.io/api/policy/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
+
+	kubelive "github.com/eshu-hq/eshu-collector-kubernetes-live"
+	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/conformance"
+	"github.com/eshu-hq/eshu-sdk/factschema/fixturepack"
+)
+
+// canaryClaim is one hosted claim for the canary cluster.
+func canaryClaim(t *testing.T) sdk.Claim {
+	t.Helper()
+	scopeID, err := corecollector.ClusterScopeID("canary-cluster")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sdk.Claim{
+		ComponentID: kubelive.ComponentID, InstanceID: "k8s-canary", CollectorKind: kubelive.CollectorKind,
+		SourceSystem: kubelive.SourceSystem, Scope: sdk.Scope{ID: scopeID, Kind: "cluster"},
+		SourceRunID: "run-1", GenerationID: "generation-canary-1", WorkItemID: "work-1", FencingToken: "7",
+		Attempt: 1, Deadline: time.Now().Add(time.Hour).UTC(), ConfigHandle: "component-config:kubernetes-live",
+	}
+}
+
+// canary is seeded into every value the collector must never emit.
+const canary = "CANARY_SECRET_VALUE_DO_NOT_LEAK"
+
+// canaryMeta carries the canary in annotations outside every allowlist,
+// including the classic leak path last-applied-configuration.
+func canaryMeta(namespace, name string) metav1.ObjectMeta {
+	return metav1.ObjectMeta{
+		Namespace: namespace, Name: name, UID: k8stypes.UID("uid-" + name),
+		Annotations: map[string]string{
+			"kubectl.kubernetes.io/last-applied-configuration": `{"kind":"Secret","data":{"p":"` + canary + `"}}`,
+			"example.com/unlisted":                             canary,
+			"app.kubernetes.io/token":                          canary,
+		},
+	}
+}
+
+// canaryPodSpec references Secrets and ConfigMaps every supported way and
+// carries the canary in a literal env value.
+func canaryPodSpec() corev1.PodSpec {
+	return corev1.PodSpec{
+		ImagePullSecrets: []corev1.LocalObjectReference{{Name: "pull-secret"}},
+		Containers: []corev1.Container{{
+			Name: "app", Image: "ghcr.io/shop/web:1",
+			Env: []corev1.EnvVar{
+				{Name: "LITERAL", Value: canary},
+				{Name: "DB", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+					LocalObjectReference: corev1.LocalObjectReference{Name: "db-creds"}, Key: "password",
+				}}},
+			},
+			EnvFrom: []corev1.EnvFromSource{{ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "web-config"}}}},
+		}},
+		Volumes: []corev1.Volume{{Name: "certs", VolumeSource: corev1.VolumeSource{Secret: &corev1.SecretVolumeSource{SecretName: "tls-certs"}}}},
+	}
+}
+
+// canaryCluster seeds one object of every listed family with the canary in
+// every value that must stay out of facts.
+func canaryCluster() []runtime.Object {
+	labels := map[string]string{"app": "web"}
+	pod := &corev1.Pod{ObjectMeta: canaryMeta("shop", "web-1"), Spec: canaryPodSpec(), Status: corev1.PodStatus{
+		Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue, Message: canary}},
+	}}
+	pod.Labels = labels
+	deploy := &appsv1.Deployment{ObjectMeta: canaryMeta("shop", "web"), Spec: appsv1.DeploymentSpec{
+		Selector: &metav1.LabelSelector{MatchLabels: labels},
+		Template: corev1.PodTemplateSpec{Spec: canaryPodSpec()},
+	}}
+	maxReplicas := int32(3)
+	return []runtime.Object{
+		&corev1.Namespace{ObjectMeta: canaryMeta("", "shop")},
+		pod, deploy,
+		&corev1.Secret{
+			ObjectMeta: canaryMeta("shop", "db-creds"), Type: corev1.SecretTypeOpaque,
+			Data: map[string][]byte{"password": []byte(canary)}, StringData: map[string]string{"user": canary},
+		},
+		&corev1.ConfigMap{
+			ObjectMeta: canaryMeta("shop", "web-config"),
+			Data:       map[string]string{"settings.yaml": canary}, BinaryData: map[string][]byte{"blob": []byte(canary)},
+		},
+		&corev1.Service{ObjectMeta: canaryMeta("shop", "web"), Spec: corev1.ServiceSpec{Selector: labels, Ports: []corev1.ServicePort{{Port: 80}}}},
+		&networkingv1.Ingress{ObjectMeta: canaryMeta("shop", "web"), Spec: networkingv1.IngressSpec{
+			TLS: []networkingv1.IngressTLS{{Hosts: []string{"shop.example.test"}, SecretName: "shop-tls"}},
+			Rules: []networkingv1.IngressRule{{Host: "shop.example.test", IngressRuleValue: networkingv1.IngressRuleValue{HTTP: &networkingv1.HTTPIngressRuleValue{
+				Paths: []networkingv1.HTTPIngressPath{{Path: "/", Backend: networkingv1.IngressBackend{Service: &networkingv1.IngressServiceBackend{Name: "web"}}}},
+			}}}},
+		}},
+		&corev1.Node{ObjectMeta: canaryMeta("", "node-a"), Status: corev1.NodeStatus{
+			Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue, Message: canary}},
+		}},
+		&corev1.PersistentVolume{ObjectMeta: canaryMeta("", "pv-1")},
+		&corev1.PersistentVolumeClaim{ObjectMeta: canaryMeta("shop", "data")},
+		&networkingv1.NetworkPolicy{ObjectMeta: canaryMeta("shop", "deny")},
+		&autoscalingv2.HorizontalPodAutoscaler{ObjectMeta: canaryMeta("shop", "web"), Spec: autoscalingv2.HorizontalPodAutoscalerSpec{MaxReplicas: maxReplicas}},
+		&policyv1.PodDisruptionBudget{ObjectMeta: canaryMeta("shop", "web")},
+	}
+}
+
+// TestRedactionCanaryNeverLeaks drives the real adapter over a fake cluster
+// seeded with the canary and proves it reaches no fact payload, no
+// serialized result, and no log line, while the result still validates
+// against the contract and carries every #39 kind.
+func TestRedactionCanaryNeverLeaks(t *testing.T) {
+	t.Parallel()
+
+	client := fake.NewClientset(canaryCluster()...)
+	client.PrependReactor("*", "secrets", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		t.Errorf("collector called %s on secrets", action.GetVerb())
+		return true, nil, nil
+	})
+	var logs bytes.Buffer
+	handler := kubelive.Handler{
+		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
+			return NewAdapter(client), nil
+		}),
+		Log: &logs,
+	}
+	result, err := handler.Handle(context.Background(), kubelive.Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           canaryClaim(t),
+		Contract:        kubelive.Contract(),
+		Config:          map[string]any{"cluster_id": "canary-cluster", "source_uri": "https://kubernetes.default.svc"},
+	})
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if result.State != sdk.ResultComplete {
+		t.Fatalf("State = %q, statuses %+v; want complete", result.State, result.Statuses)
+	}
+	kinds := map[string]int{}
+	for _, fact := range result.Facts {
+		kinds[fact.Kind]++
+		raw, err := json.Marshal(fact.Payload)
+		if err != nil {
+			t.Fatalf("marshal %s payload: %v", fact.Kind, err)
+		}
+		if strings.Contains(string(raw), canary) {
+			t.Errorf("%s payload leaks the canary: %s", fact.Kind, raw)
+		}
+	}
+	for _, kind := range corecollector.KubernetesObjectFactKinds() {
+		if kinds[kind] == 0 {
+			t.Errorf("result carries no %s fact; the canary must cover every #39 kind (got %v)", kind, kinds)
+		}
+	}
+	if kinds[kubelive.FactKindSecretMetadata] != 4 {
+		t.Errorf("secret_metadata facts = %d, want 4 (db-creds, pull-secret, tls-certs, shop-tls)", kinds[kubelive.FactKindSecretMetadata])
+	}
+	wire, err := json.Marshal(result)
+	if err != nil {
+		t.Fatalf("marshal result: %v", err)
+	}
+	if strings.Contains(string(wire), canary) {
+		t.Error("serialized result leaks the canary")
+	}
+	if strings.Contains(logs.String(), canary) {
+		t.Error("handler log leaks the canary")
+	}
+	report, err := sdk.NewValidator(kubelive.Contract()).ValidateResult(result)
+	if err != nil {
+		t.Fatalf("ValidateResult() error = %v", err)
+	}
+	if report.FactCount != len(result.Facts) {
+		t.Fatalf("FactCount = %d, want %d", report.FactCount, len(result.Facts))
+	}
+}
+
+// TestDegradedNewFamiliesStillValidateOnTheWire proves the rollout default:
+// an identity without list on the #39 families (Forbidden) or a cluster that
+// does not serve one (NotFound) yields a partial result whose warning facts,
+// including the posture coverage warnings markPartial also emits with the new
+// resource scopes and the resource_unavailable reason, pass the contract
+// validator and every pinned pack payload schema.
+func TestDegradedNewFamiliesStillValidateOnTheWire(t *testing.T) {
+	t.Parallel()
+
+	client := fake.NewClientset(canaryCluster()...)
+	for _, family := range []string{"nodes", "configmaps", "persistentvolumes"} {
+		client.PrependReactor("list", family, func(k8stesting.Action) (bool, runtime.Object, error) {
+			return true, nil, apierrors.NewForbidden(schema.GroupResource{Resource: family}, "", errors.New("denied"))
+		})
+	}
+	for _, family := range []string{"horizontalpodautoscalers", "poddisruptionbudgets"} {
+		client.PrependReactor("list", family, func(k8stesting.Action) (bool, runtime.Object, error) {
+			return true, nil, apierrors.NewNotFound(schema.GroupResource{Resource: family}, "")
+		})
+	}
+	handler := kubelive.Handler{
+		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
+			return NewAdapter(client), nil
+		}),
+	}
+	result, err := handler.Handle(context.Background(), kubelive.Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           canaryClaim(t),
+		Contract:        kubelive.Contract(),
+		Config:          map[string]any{"cluster_id": "canary-cluster", "source_uri": "https://kubernetes.default.svc"},
+	})
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if result.State != sdk.ResultPartial {
+		t.Fatalf("State = %q, statuses %+v; want partial", result.State, result.Statuses)
+	}
+	if _, err := sdk.NewValidator(kubelive.Contract()).ValidateResult(result); err != nil {
+		t.Fatalf("ValidateResult() error = %v", err)
+	}
+	schemas := map[string]json.RawMessage{}
+	warnings := map[string]int{}
+	for _, fact := range result.Facts {
+		payloadSchema, ok := fixturepack.SchemaFor(fact.Kind)
+		if !ok {
+			t.Fatalf("pinned fixture pack ships no schema for %q", fact.Kind)
+		}
+		schemas[fact.Kind] = payloadSchema
+		if fact.Kind == kubelive.FactKindWarning || fact.Kind == kubelive.FactKindSecretsIAMCoverageWarning {
+			warnings[fact.Kind]++
+		}
+	}
+	if err := conformance.ValidatePayloadSchemas(schemas, result); err != nil {
+		t.Fatalf("payload schemas: %v", err)
+	}
+	if warnings[kubelive.FactKindWarning] != 5 || warnings[kubelive.FactKindSecretsIAMCoverageWarning] != 5 {
+		t.Fatalf("warnings = %v, want 5 scoped kubernetes_live.warning and 5 posture coverage warnings", warnings)
+	}
+}

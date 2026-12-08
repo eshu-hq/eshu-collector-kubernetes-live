@@ -117,6 +117,10 @@ type Source struct {
 	Tracer        trace.Tracer
 	Logger        *slog.Logger
 	Clock         func() time.Time
+	// SecretMetadata derives kubernetes_live.secret_metadata facts from the
+	// Secret references a snapshot observed. Nil selects
+	// InferredSecretMetadataProvider, which makes no API call.
+	SecretMetadata SecretMetadataProvider
 
 	next int
 }
@@ -187,6 +191,10 @@ func (s *Source) collectCluster(ctx context.Context, config Config, target Clust
 			slog.Bool("partial", builder.partial),
 			slog.String("freshness_hint", generationValue.FreshnessHint),
 			slog.Int("fact_count", len(envelopes)),
+			// warning_count includes the scoped forbidden_resource and
+			// resource_unavailable warnings of the #39 families, so a newly
+			// unlisted family is visible without decoding facts.
+			slog.Int("warning_count", countWarnings(envelopes)),
 			slog.Float64("duration_seconds", time.Since(start).Seconds()),
 		)
 	}
