@@ -232,6 +232,12 @@ type Client interface {
 	ListNetworkPolicies(context.Context) (ListResult[NetworkPolicyObject], error)
 	ListHorizontalPodAutoscalers(context.Context) (ListResult[HPAObject], error)
 	ListPodDisruptionBudgets(context.Context) (ListResult[PDBObject], error)
+	// ListOptionalResources discovers which optional CRD families the cluster
+	// serves (External Secrets, Secrets Store CSI, Gateway API, Argo CD, Flux)
+	// and lists only those. An unserved family is absent from the result with
+	// no gap; a forbidden or undiscoverable one is reported in Gaps. See
+	// OptionalResources (optional_crds.go).
+	ListOptionalResources(context.Context) (OptionalResources, error)
 }
 
 // ClientFactory creates a read-only client for one configured cluster target.

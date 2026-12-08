@@ -166,7 +166,7 @@ func TestProjectedAndEphemeralRefsReachFactsAndSecretMetadata(t *testing.T) {
 
 	handler := kubelive.Handler{
 		ClientFactory: collector.ClientFactoryFunc(func(context.Context, collector.ClusterTarget) (collector.Client, error) {
-			return NewAdapter(client), nil
+			return NewAdapter(client, WithDynamicClient(newOptionalDynamic())), nil
 		}),
 	}
 	result, err := handler.Handle(context.Background(), kubelive.Request{

@@ -51,13 +51,20 @@ CronJobs), Services, Ingresses, ServiceAccounts, Roles,
 ClusterRoles, RoleBindings, ClusterRoleBindings, Nodes,
 PersistentVolumes, PersistentVolumeClaims, ConfigMaps,
 NetworkPolicies, `autoscaling/v2` HorizontalPodAutoscalers, and
-`policy/v1` PodDisruptionBudgets. This repo ships no RBAC
+`policy/v1` PodDisruptionBudgets. When the cluster serves them, it
+also lists `externalsecrets` (`external-secrets.io`),
+`secretproviderclasses` (`secrets-store.csi.x-k8s.io`), `gateways`,
+`httproutes`, and `grpcroutes` (`gateway.networking.k8s.io`),
+`applications` and `applicationsets` (`argoproj.io`),
+`kustomizations` (`kustomize.toolkit.fluxcd.io`), and
+`helmreleases` (`helm.toolkit.fluxcd.io`). This repo ships no RBAC
 manifest, so grant the collector identity only `list` on that
 read-only set and stop there; it needs no write verbs.
 
 - **Secrets: grant nothing.** The collector never calls the Secrets
   API. `kubernetes_live.secret_metadata` facts are inferred from the
-  Secret names that pods, pod templates, and Ingress TLS blocks
+  Secret names that pods, pod templates, Ingress TLS blocks,
+  ExternalSecret targets, and SecretProviderClass `secretObjects`
   reference (`observation_source: inferred_ref`).
 - **ConfigMaps: `list` returns the data.** Kubernetes has no
   key-names-only list, so the API server sends ConfigMap values to
@@ -69,6 +76,12 @@ read-only set and stop there; it needs no write verbs.
   cluster does not serve (`resource_unavailable`, for example no
   `autoscaling/v2`) marks the generation partial with a scoped
   warning; the rest of the snapshot still commits.
+- An optional CRD family the cluster does not serve at any supported
+  version is skipped silently: no warning and no partial generation.
+  A forbidden discovery lookup or list is a `forbidden_resource`
+  warning, and a failed group discovery (for example a broken
+  aggregated APIService) is a `discovery_failed` warning for that
+  family only.
 
 ## Claim budget
 

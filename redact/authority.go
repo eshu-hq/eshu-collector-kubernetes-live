@@ -5,8 +5,8 @@ package redact
 
 // Provenance: copied from go/internal/urlredact/authority.go at core commit
 // 95dfc56ebb54. Only CarriesUserinfo is used by this collector (via
-// sanitizeURL); the fail-closed error hygiene travels with it so redaction
-// behavior stays identical.
+// sanitizeURL and RepoURL); the fail-closed error hygiene travels with it so
+// redaction behavior stays identical.
 
 import (
 	"errors"

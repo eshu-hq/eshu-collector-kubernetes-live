@@ -69,6 +69,16 @@ const (
 	// FactKindPDB identifies one PodDisruptionBudget fact.
 	FactKindPDB = corecollector.KubernetesPDBFactKind
 
+	// FactKindExternalSecret identifies one ExternalSecret or
+	// SecretProviderClass binding fact: remote key references and target
+	// Secret names, never values.
+	FactKindExternalSecret = corecollector.KubernetesExternalSecretFactKind
+	// FactKindGatewayRoute identifies one Gateway API route fact.
+	FactKindGatewayRoute = corecollector.KubernetesGatewayRouteFactKind
+	// FactKindGitOpsApplication identifies one Argo CD or Flux application
+	// fact, with credential-free repository URLs.
+	FactKindGitOpsApplication = corecollector.KubernetesGitOpsApplicationFactKind
+
 	// FactKindServiceAccount identifies one Kubernetes ServiceAccount fact.
 	FactKindServiceAccount = corecollector.KubernetesServiceAccountFactKind
 	// FactKindRBACRole identifies one RBAC role fact.
@@ -111,6 +121,9 @@ func FactKinds() []string {
 		FactKindNetworkPolicy,
 		FactKindHPA,
 		FactKindPDB,
+		FactKindExternalSecret,
+		FactKindGatewayRoute,
+		FactKindGitOpsApplication,
 		FactKindServiceAccount,
 		FactKindRBACRole,
 		FactKindRBACBinding,

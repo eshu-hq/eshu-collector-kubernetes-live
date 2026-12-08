@@ -41,6 +41,8 @@ type fakeClient struct {
 	networkPolicies     ListResult[NetworkPolicyObject]
 	hpas                ListResult[HPAObject]
 	pdbs                ListResult[PDBObject]
+	optional            OptionalResources
+	optionalErr         error
 }
 
 func (f *fakeClient) PingReadOnly(context.Context) error { return f.pingErr }
@@ -133,6 +135,10 @@ func (f *fakeClient) ListHorizontalPodAutoscalers(context.Context) (ListResult[H
 
 func (f *fakeClient) ListPodDisruptionBudgets(context.Context) (ListResult[PDBObject], error) {
 	return f.pdbs, nil
+}
+
+func (f *fakeClient) ListOptionalResources(context.Context) (OptionalResources, error) {
+	return f.optional, f.optionalErr
 }
 
 func factoryFor(client Client) ClientFactory {

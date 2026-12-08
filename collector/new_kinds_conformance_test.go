@@ -12,11 +12,13 @@ import (
 	"github.com/eshu-hq/eshu-sdk/collector/conformance"
 )
 
-// TestNewObjectKindsPassConformance proves the ten #39 object kinds and the
-// enriched pod_template satisfy the full SDK publication contract (manifest,
-// trusted coverage, pack payload schemas, claim/ref agreement, and the payload
-// redaction walk, including the kubernetes_live Secret-reference carve-outs
-// for secret_refs, tls_secret_names, and secret_type) on a snapshot that
+// TestNewObjectKindsPassConformance proves the ten #39 object kinds, the three
+// #40 optional-CRD kinds, and the enriched pod_template satisfy the full SDK
+// publication contract (manifest, trusted coverage, pack payload schemas,
+// claim/ref agreement, and the payload redaction walk, including the
+// kubernetes_live Secret-reference carve-outs for secret_refs,
+// tls_secret_names, secret_type, target_secret_name, and
+// remote_refs[].secret_key) on a snapshot that
 // carries every one of them. The parity fixture cannot carry them: core's
 // cassette recorder refuses the networking, policy, and autoscaling groups.
 func TestNewObjectKindsPassConformance(t *testing.T) {
@@ -26,7 +28,7 @@ func TestNewObjectKindsPassConformance(t *testing.T) {
 	present := proofKindMultiset(snapshot.Envelopes)
 	for _, kind := range KubernetesObjectFactKinds() {
 		if present[kind] == 0 {
-			t.Fatalf("snapshot carries no %q fact; the proof must span every #39 kind", kind)
+			t.Fatalf("snapshot carries no %q fact; the proof must span every #39/#40 object kind", kind)
 		}
 	}
 	result, err := ToSDKResult(proofClaim(snapshot.Scope, snapshot.Generation, 3), snapshot)
