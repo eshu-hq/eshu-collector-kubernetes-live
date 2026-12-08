@@ -20,7 +20,7 @@ spec:
     - kind: kubernetes_live.pod_template
       payloadSchemaRef: kubernetes_live.pod_template
       schemaVersions:
-        - 1.3.0
+        - 1.4.0
       sourceConfidence:
         - reported
     - kind: kubernetes_live.relationship
@@ -37,6 +37,66 @@ spec:
         - reported
     - kind: kubernetes_live.namespace
       payloadSchemaRef: kubernetes_live.namespace
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.service
+      payloadSchemaRef: kubernetes_live.service
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.ingress
+      payloadSchemaRef: kubernetes_live.ingress
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.node
+      payloadSchemaRef: kubernetes_live.node
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.persistent_volume_claim
+      payloadSchemaRef: kubernetes_live.persistent_volume_claim
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.persistent_volume
+      payloadSchemaRef: kubernetes_live.persistent_volume
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.config_map_metadata
+      payloadSchemaRef: kubernetes_live.config_map_metadata
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.secret_metadata
+      payloadSchemaRef: kubernetes_live.secret_metadata
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.network_policy
+      payloadSchemaRef: kubernetes_live.network_policy
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.hpa
+      payloadSchemaRef: kubernetes_live.hpa
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.pdb
+      payloadSchemaRef: kubernetes_live.pdb
       schemaVersions:
         - 1.0.0
       sourceConfidence:

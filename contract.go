@@ -46,6 +46,29 @@ const (
 	// FactKindNamespace identifies one namespace observation fact.
 	FactKindNamespace = corecollector.KubernetesNamespaceFactKind
 
+	// FactKindService identifies one Service object fact.
+	FactKindService = corecollector.KubernetesServiceFactKind
+	// FactKindIngress identifies one Ingress object fact.
+	FactKindIngress = corecollector.KubernetesIngressFactKind
+	// FactKindNode identifies one Node object fact.
+	FactKindNode = corecollector.KubernetesNodeFactKind
+	// FactKindPersistentVolumeClaim identifies one PersistentVolumeClaim fact.
+	FactKindPersistentVolumeClaim = corecollector.KubernetesPersistentVolumeClaimFactKind
+	// FactKindPersistentVolume identifies one PersistentVolume fact.
+	FactKindPersistentVolume = corecollector.KubernetesPersistentVolumeFactKind
+	// FactKindConfigMapMetadata identifies one ConfigMap metadata fact (data
+	// key names only).
+	FactKindConfigMapMetadata = corecollector.KubernetesConfigMapMetadataFactKind
+	// FactKindSecretMetadata identifies one Secret metadata fact, inferred
+	// from references; never Secret values.
+	FactKindSecretMetadata = corecollector.KubernetesSecretMetadataFactKind
+	// FactKindNetworkPolicy identifies one NetworkPolicy fact.
+	FactKindNetworkPolicy = corecollector.KubernetesNetworkPolicyFactKind
+	// FactKindHPA identifies one HorizontalPodAutoscaler fact.
+	FactKindHPA = corecollector.KubernetesHPAFactKind
+	// FactKindPDB identifies one PodDisruptionBudget fact.
+	FactKindPDB = corecollector.KubernetesPDBFactKind
+
 	// FactKindServiceAccount identifies one Kubernetes ServiceAccount fact.
 	FactKindServiceAccount = corecollector.KubernetesServiceAccountFactKind
 	// FactKindRBACRole identifies one RBAC role fact.
@@ -78,6 +101,16 @@ func FactKinds() []string {
 		FactKindRelationship,
 		FactKindWarning,
 		FactKindNamespace,
+		FactKindService,
+		FactKindIngress,
+		FactKindNode,
+		FactKindPersistentVolumeClaim,
+		FactKindPersistentVolume,
+		FactKindConfigMapMetadata,
+		FactKindSecretMetadata,
+		FactKindNetworkPolicy,
+		FactKindHPA,
+		FactKindPDB,
 		FactKindServiceAccount,
 		FactKindRBACRole,
 		FactKindRBACBinding,

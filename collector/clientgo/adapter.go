@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
-	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -158,52 +157,6 @@ func (a *Adapter) ListReplicaSets(ctx context.Context) (collector.ListResult[col
 	return collector.ListResult[collector.WorkloadObject]{Items: items, Partial: partial, Reason: reason}, nil
 }
 
-// ListServices lists services across all namespaces.
-func (a *Adapter) ListServices(ctx context.Context) (collector.ListResult[collector.ServiceObject], error) {
-	var items []collector.ServiceObject
-	partial, reason, err := a.paginate(ctx, func(opts metav1.ListOptions) (string, error) {
-		list, err := a.clientset.CoreV1().Services(metav1.NamespaceAll).List(ctx, opts)
-		if err != nil {
-			return "", err
-		}
-		for i := range list.Items {
-			svc := &list.Items[i]
-			items = append(items, collector.ServiceObject{
-				Meta:     objectMeta("", "v1", "services", svc.ObjectMeta),
-				Selector: copyStringMap(svc.Spec.Selector),
-			})
-		}
-		return list.Continue, nil
-	})
-	if err != nil {
-		return collector.ListResult[collector.ServiceObject]{}, err
-	}
-	return collector.ListResult[collector.ServiceObject]{Items: items, Partial: partial, Reason: reason}, nil
-}
-
-// ListIngresses lists ingresses across all namespaces.
-func (a *Adapter) ListIngresses(ctx context.Context) (collector.ListResult[collector.IngressObject], error) {
-	var items []collector.IngressObject
-	partial, reason, err := a.paginate(ctx, func(opts metav1.ListOptions) (string, error) {
-		list, err := a.clientset.NetworkingV1().Ingresses(metav1.NamespaceAll).List(ctx, opts)
-		if err != nil {
-			return "", err
-		}
-		for i := range list.Items {
-			ing := &list.Items[i]
-			items = append(items, collector.IngressObject{
-				Meta:            objectMeta("networking.k8s.io", "v1", "ingresses", ing.ObjectMeta),
-				BackendServices: ingressBackendServices(ing),
-			})
-		}
-		return list.Continue, nil
-	})
-	if err != nil {
-		return collector.ListResult[collector.IngressObject]{}, err
-	}
-	return collector.ListResult[collector.IngressObject]{Items: items, Partial: partial, Reason: reason}, nil
-}
-
 // paginate drives one resource family's list to completion through continue
 // tokens. A Forbidden error becomes a partial result (warning), not a hard
 // failure, so one denied family does not abort the whole snapshot. A partial
@@ -257,9 +210,10 @@ func objectMeta(apiGroup, version, resource string, meta metav1.ObjectMeta) coll
 }
 
 // workloadFromPodSpec maps a pod spec into the neutral, metadata-only workload
-// view. It extracts image refs, declared ports, env var NAMES, and service
-// account. It never copies env var values, secret refs resolved to values, or
-// any data payload.
+// view. It extracts image refs, declared ports, env var NAMES, service
+// account, and (schema 1.4.0) referenced Secret/ConfigMap/PVC NAMES, resource
+// quantities, and security posture (podspec.go). It never copies env var
+// values, secret refs resolved to values, or any data payload.
 func workloadFromPodSpec(meta collector.ObjectMeta, spec corev1.PodSpec, selector *metav1.LabelSelector) collector.WorkloadObject {
 	containers := make([]collector.ContainerSummary, 0, len(spec.Containers)+len(spec.InitContainers))
 	for i := range spec.InitContainers {
@@ -268,12 +222,17 @@ func workloadFromPodSpec(meta collector.ObjectMeta, spec corev1.PodSpec, selecto
 	for i := range spec.Containers {
 		containers = append(containers, containerSummary(&spec.Containers[i], false))
 	}
+	secrets, configMaps, pvcs := podSpecRefs(&spec)
 	return collector.WorkloadObject{
 		Meta:                         meta,
 		ServiceAccount:               spec.ServiceAccountName,
 		ProjectedServiceAccountToken: projectedServiceAccountToken(spec.Volumes),
 		Selector:                     selectorLabels(selector),
 		Containers:                   containers,
+		SecretRefs:                   secrets,
+		ConfigMapRefs:                configMaps,
+		PVCRefs:                      pvcs,
+		SecurityContext:              podSecurityContext(&spec),
 	}
 }
 
@@ -285,6 +244,7 @@ func workloadFromPodSpec(meta collector.ObjectMeta, spec corev1.PodSpec, selecto
 // pod template spec (no status), so they use workloadFromPodSpec instead.
 func workloadFromPod(meta collector.ObjectMeta, pod *corev1.Pod) collector.WorkloadObject {
 	workload := workloadFromPodSpec(meta, pod.Spec, nil)
+	applyPodStatus(&workload, pod)
 	// Build a name->normalized-digest index from container statuses.
 	statusDigests := make(map[string]string, len(pod.Status.ContainerStatuses)+len(pod.Status.InitContainerStatuses))
 	for i := range pod.Status.ContainerStatuses {
@@ -332,44 +292,17 @@ func containerSummary(container *corev1.Container, init bool) collector.Containe
 			envFromSecret = true
 		}
 	}
-	return collector.ContainerSummary{
-		Name:          container.Name,
-		Image:         container.Image,
-		Init:          init,
-		Ports:         ports,
-		EnvKeys:       envKeys,
-		EnvFromSecret: envFromSecret,
+	summary := collector.ContainerSummary{
+		Name:            container.Name,
+		Image:           container.Image,
+		Init:            init,
+		Ports:           ports,
+		EnvKeys:         envKeys,
+		EnvFromSecret:   envFromSecret,
+		SecurityContext: containerSecurityContext(container.SecurityContext),
 	}
-}
-
-func ingressBackendServices(ing *networkingv1.Ingress) []string {
-	seen := make(map[string]struct{})
-	var services []string
-	add := func(backend *networkingv1.IngressBackend) {
-		if backend == nil || backend.Service == nil {
-			return
-		}
-		name := backend.Service.Name
-		if name == "" {
-			return
-		}
-		if _, ok := seen[name]; ok {
-			return
-		}
-		seen[name] = struct{}{}
-		services = append(services, name)
-	}
-	add(ing.Spec.DefaultBackend)
-	for ri := range ing.Spec.Rules {
-		rule := &ing.Spec.Rules[ri]
-		if rule.HTTP == nil {
-			continue
-		}
-		for pi := range rule.HTTP.Paths {
-			add(&rule.HTTP.Paths[pi].Backend)
-		}
-	}
-	return services
+	applyContainerResources(&summary, container.Resources)
+	return summary
 }
 
 func selectorLabels(selector *metav1.LabelSelector) map[string]string {

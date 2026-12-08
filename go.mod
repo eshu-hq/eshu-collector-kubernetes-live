@@ -3,8 +3,8 @@ module github.com/eshu-hq/eshu-collector-kubernetes-live
 go 1.26.11
 
 require (
-	github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4
-	github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.19
+	github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261208174727-6d317a841a10
+	github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.20
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
 	gopkg.in/yaml.v3 v3.0.1

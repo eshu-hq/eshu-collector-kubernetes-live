@@ -5,7 +5,7 @@
     "producer_id": "dev.eshu.collector.kubernetes-live",
     "revoked": false,
     "schema_versions": [
-      "1.3.0"
+      "1.4.0"
     ],
     "scope": "kubernetes_live",
     "version": "0.1.3"
@@ -35,6 +35,116 @@
   {
     "expires_at": "2027-10-01T00:00:00Z",
     "kind": "kubernetes_live.namespace",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.service",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.ingress",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.node",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.persistent_volume_claim",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.persistent_volume",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.config_map_metadata",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.secret_metadata",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.network_policy",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.hpa",
+    "producer_id": "dev.eshu.collector.kubernetes-live",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "kubernetes_live",
+    "version": "0.1.3"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "kubernetes_live.pdb",
     "producer_id": "dev.eshu.collector.kubernetes-live",
     "revoked": false,
     "schema_versions": [

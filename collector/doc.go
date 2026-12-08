@@ -6,13 +6,36 @@
 //
 // It emits the same kubernetes_live.* and secrets-IAM posture facts as the
 // in-tree source it was extracted from, built only on the published SDK
-// contracts:
-//
-//	github.com/eshu-hq/eshu-sdk/collector v0.1.0-rc.2
-//	github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.2
+// contracts github.com/eshu-hq/eshu-sdk/collector and
+// github.com/eshu-hq/eshu-sdk/factschema, at the versions go.mod pins.
 //
 // There are no replace directives and no imports of the core repository.
 // Ported files carry a provenance note naming the in-tree origin file and the
 // core commit they were cut from; behavior parity with that commit is pinned
 // by the parity proof test in this package.
+//
+// Beyond the in-tree port (eshu-hq/eshu-collector-kubernetes-live#39) the
+// collector emits ten metadata-only object kinds — service, ingress, node,
+// persistent_volume_claim, persistent_volume, config_map_metadata,
+// secret_metadata, network_policy, hpa, pdb — and kubernetes_live.pod_template
+// at schema 1.4.0 (node, Secret/ConfigMap/PVC reference names, resource
+// quantities, security posture, restart counts, conditions). ConfigMap facts
+// carry key names only. Secret facts are never read from the API: a
+// SecretMetadataProvider (default InferredSecretMetadataProvider) derives them
+// from the Secret names the snapshot already observed, keyed on
+// SecretObjectID; a provider that reports one Secret twice is merged into a
+// single fact. A forbidden or unserved family degrades to a scoped warning and
+// a partial generation.
+//
+// Service and Ingress annotations pass only an exact-key allowlist
+// (FilterServiceAnnotations, FilterIngressAnnotations), never a prefix, so
+// credential-bearing controller annotations such as
+// alb.ingress.kubernetes.io/auth-idp-oidc never reach a fact. Every emitted
+// label, selector, and annotation map drops keys the SDK classifies as
+// sensitive-shaped (for example secrets-store.csi.k8s.io/used) and the SDK
+// safe names whose carve-out is value-bound (env_from_secret,
+// bearer_token_authentication_enabled, http_tokens, imds_http_tokens), in any
+// case, instead of letting the result validator reject the snapshot on an
+// arbitrary label string under one of them; selector matching reads
+// the raw maps first, so relationships are unaffected.
 package collector

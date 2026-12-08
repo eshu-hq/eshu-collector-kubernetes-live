@@ -20,7 +20,9 @@ import (
 // in-tree emission exactly — the same scopes, kinds, stable keys, fencing
 // tokens, and canonical payload bytes — against the same fixture-pack oracle
 // the in-tree parity pin was cut from
-// (testdata/8859-parity-kubernetes-live.json, copied verbatim from core).
+// (testdata/8859-parity-kubernetes-live.json, copied verbatim from core; #39
+// changed only its pod_template schema_version 1.3.0 -> 1.4.0, an additive
+// bump that leaves every payload byte-identical).
 
 type proofSnapshot struct {
 	scopeID      string
@@ -104,6 +106,53 @@ func proofCanonicalJSON(t *testing.T, payload map[string]any) []byte {
 	return raw
 }
 
+// proofInTreeKinds are the kinds the in-tree oracle was cut over: the four
+// original kubernetes_live kinds and the nine posture kinds. The #39 object
+// kinds (Service, Ingress, Node, ...) have no in-tree producer, so the parity
+// pin compares only these and proves the rest is exactly #39 output; the new
+// kinds are proved by new_kinds_conformance_test.go instead. Core's cassette
+// recorder refuses networking/policy/autoscaling groups, so growing the
+// oracle with them would not mirror anything core can record.
+func proofInTreeKinds() map[string]bool {
+	return map[string]bool{
+		KubernetesPodTemplateFactKind:                true,
+		KubernetesRelationshipFactKind:               true,
+		KubernetesWarningFactKind:                    true,
+		KubernetesNamespaceFactKind:                  true,
+		KubernetesServiceAccountFactKind:             true,
+		KubernetesRBACRoleFactKind:                   true,
+		KubernetesRBACBindingFactKind:                true,
+		KubernetesWorkloadIdentityUseFactKind:        true,
+		KubernetesGCPWorkloadIdentityBindingFactKind: true,
+		KubernetesServiceAccountTokenPostureFactKind: true,
+		EKSIRSAAnnotationFactKind:                    true,
+		EKSPodIdentityAssociationFactKind:            true,
+		SecretsIAMCoverageWarningFactKind:            true,
+	}
+}
+
+// proofSplitInTree returns the in-tree-kind envelopes and fails the test if
+// any other envelope is not a #39 object kind.
+func proofSplitInTree(t *testing.T, envelopes []Envelope) []Envelope {
+	t.Helper()
+
+	inTree := proofInTreeKinds()
+	added := map[string]bool{}
+	for _, kind := range KubernetesObjectFactKinds() {
+		added[kind] = true
+	}
+	kept := make([]Envelope, 0, len(envelopes))
+	for _, envelope := range envelopes {
+		switch {
+		case inTree[envelope.FactKind]:
+			kept = append(kept, envelope)
+		case !added[envelope.FactKind]:
+			t.Fatalf("live kind %q is neither an in-tree nor a #39 kind", envelope.FactKind)
+		}
+	}
+	return kept
+}
+
 // attrKey binds the host-enforced boundary attributes to the stable key so
 // the proof pins what admission and grant checks key on.
 func proofAttrKey(envelope Envelope) string {
@@ -168,12 +217,12 @@ func TestExtractedParityMatchesFixturePack(t *testing.T) {
 		if collected.Generation.GenerationID == "" {
 			t.Fatalf("live scope %q has a blank generation ID", expected.scopeID)
 		}
-		envelopes := collected.Envelopes
-		for _, envelope := range envelopes {
+		for _, envelope := range collected.Envelopes {
 			if envelope.GenerationID != collected.Generation.GenerationID {
 				t.Fatalf("live fact generation %q != scope generation %q", envelope.GenerationID, collected.Generation.GenerationID)
 			}
 		}
+		envelopes := proofSplitInTree(t, collected.Envelopes)
 		if !maps.Equal(proofKindMultiset(envelopes), expected.kinds) {
 			t.Fatalf("live kinds = %v, want %v", proofKindMultiset(envelopes), expected.kinds)
 		}
@@ -215,9 +264,9 @@ func TestExtractedParityMatchesFixturePack(t *testing.T) {
 			union[fact.FactKind] = true
 		}
 	}
-	for _, kind := range KubernetesLiveFactKinds() {
+	for _, kind := range KubernetesLiveFactKinds()[:4] {
 		if !union[kind] {
-			t.Fatalf("fixture pack covers no %q fact; parity pack must span all 4 kubernetes_live kinds", kind)
+			t.Fatalf("fixture pack covers no %q fact; parity pack must span all 4 in-tree kubernetes_live kinds", kind)
 		}
 	}
 	for _, kind := range []string{
@@ -295,9 +344,7 @@ func TestExtractedHostileInputs(t *testing.T) {
 	if !ok {
 		t.Fatal("hostile Next() ok = false, want the parity-hostile scope")
 	}
-	if hostile.Generation.FreshnessHint != "partial" {
-		t.Fatalf("FreshnessHint = %q, want partial", hostile.Generation.FreshnessHint)
-	}
+	assertFreshnessHintFormat(t, hostile.Generation.FreshnessHint, "partial")
 	envelopes := hostile.Envelopes
 
 	reasons := map[string]int{}

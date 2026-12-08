@@ -7,7 +7,8 @@ package collector
 // go/internal/facts/cloud/kubernetes_live.go and
 // go/internal/facts/identity/iam.go at core commit 95dfc56ebb54. Values are
 // pinned byte-exact by the parity proof test against the checked-in fixture
-// pack; do not change them without a contract migration.
+// pack; do not change them without a contract migration. pod_template moved
+// to 1.4.0 in #39: an additive minor bump (every new field is optional).
 
 // Kubernetes live fact kinds and schema versions.
 const (
@@ -16,20 +17,37 @@ const (
 	KubernetesWarningFactKind      = "kubernetes_live.warning"
 	KubernetesNamespaceFactKind    = "kubernetes_live.namespace"
 
-	KubernetesPodTemplateSchemaVersion  = "1.3.0"
+	KubernetesPodTemplateSchemaVersion  = "1.4.0"
 	KubernetesRelationshipSchemaVersion = "1.0.0"
 	KubernetesWarningSchemaVersion      = "1.0.0"
 	KubernetesNamespaceSchemaVersion    = "1.0.0"
 )
 
 // KubernetesLiveFactKinds lists every kubernetes_live.* kind this collector
-// emits. The parity proof requires the fixture pack to span all of them.
+// emits: the four in-tree kinds, then KubernetesObjectFactKinds.
 func KubernetesLiveFactKinds() []string {
-	return []string{
+	return append([]string{
 		KubernetesPodTemplateFactKind,
 		KubernetesRelationshipFactKind,
 		KubernetesWarningFactKind,
 		KubernetesNamespaceFactKind,
+	}, KubernetesObjectFactKinds()...)
+}
+
+// KubernetesObjectFactKinds lists the ten object kinds added by #39
+// (envelope_objects.go), all at KubernetesObjectSchemaVersion.
+func KubernetesObjectFactKinds() []string {
+	return []string{
+		KubernetesServiceFactKind,
+		KubernetesIngressFactKind,
+		KubernetesNodeFactKind,
+		KubernetesPersistentVolumeClaimFactKind,
+		KubernetesPersistentVolumeFactKind,
+		KubernetesConfigMapMetadataFactKind,
+		KubernetesSecretMetadataFactKind,
+		KubernetesNetworkPolicyFactKind,
+		KubernetesHPAFactKind,
+		KubernetesPDBFactKind,
 	}
 }
 

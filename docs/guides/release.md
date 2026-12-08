@@ -11,9 +11,10 @@ test suite, and the race suite with the coverage floor read from
 CI. Proof carried by the test suite includes full-harness
 conformance for `kubernetes_live.*` facts including `pod_template`
 (`TestExtractedPayloadsPassConformance`), pack-schema conformance
-for all 13 emitted kinds, and synthetic-fixture conformance for
+for all 23 emitted kinds, synthetic-fixture conformance for
 `k8s_rbac_role`, `k8s_rbac_binding`, and
-`eks_pod_identity_association`.
+`eks_pod_identity_association`, and full-harness conformance plus a
+redaction canary for the ten object kinds added in #39.
 
 Releases: push a `v*` tag that matches `metadata.version` in
 [manifest.yaml](../../manifest.yaml) on the protected `main` head;

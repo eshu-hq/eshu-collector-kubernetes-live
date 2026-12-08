@@ -15,11 +15,14 @@
 // with fakes. It authenticates read-only through either the in-cluster
 // service account or a kubeconfig file, builds a typed clientset, and
 // implements collector.Client by listing the fixed core resource set with
-// bounded pagination.
+// bounded pagination. The #39 families (nodes, PVs, PVCs, ConfigMaps,
+// NetworkPolicies, autoscaling/v2 HPAs, policy/v1 PDBs) also degrade a
+// NotFound list (an unserved API) to a partial resource_unavailable result.
 //
 // The adapter is read-only and metadata-only by construction: it maps typed
-// objects into the collector's neutral metadata views and never reads Secret
-// values, ConfigMap data payloads, environment variable values, or container
+// objects into the collector's neutral metadata views, never calls the Secrets
+// API at all, maps only ConfigMap data key names (never values), and never
+// reads environment variable values, condition messages, or container
 // logs, and it never issues a write, patch, delete, exec, attach,
 // portforward, or log request. A forbidden list degrades to a partial result
 // with a warning reason rather than aborting the snapshot.

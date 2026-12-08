@@ -6,10 +6,10 @@ package collector
 import (
 	"fmt"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
+	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 	sdkfactschema "github.com/eshu-hq/eshu-sdk/factschema"
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 
@@ -22,71 +22,6 @@ import (
 //   - internal/facts/cloud kind/version consts -> kinds.go
 //   - internal/urlredact -> redact subpackage
 //   - sdk/go/factschema -> published factschema v0.1.0-rc.2 (same API)
-
-// ContainerSummary is the redacted, metadata-only view of one container or
-// init container. It carries image references and declared shape, never
-// environment values, secret references resolved to values, or logs.
-type ContainerSummary struct {
-	Name string
-	// Image is the raw image reference string as declared in the pod template.
-	Image string
-	// Init reports whether this is an init container.
-	Init bool
-	// Ports are declared container ports.
-	Ports []int32
-	// EnvKeys are environment variable NAMES only. Values are never collected.
-	EnvKeys []string
-	// EnvFromSecret reports whether the container references secret-backed env
-	// without collecting any value. It records the existence of a reference for
-	// drift evidence only.
-	EnvFromSecret bool
-	// ResolvedImageDigest is the CRI-resolved digest for this container,
-	// normalized from pod.Status.ContainerStatuses[].ImageID into the bare
-	// repo@sha256:<digest> form. It is empty when the pod status has not been
-	// observed (e.g. for Deployments and ReplicaSets, which carry pod spec only)
-	// or when the ImageID cannot be normalized to a repo@sha256:<digest> form.
-	// It is metadata-only — a digest is a content fingerprint, never a secret.
-	ResolvedImageDigest string
-}
-
-// PodTemplateObservation is the input for one kubernetes_live.pod_template fact.
-type PodTemplateObservation struct {
-	Identity       ObjectIdentity
-	Containers     []ContainerSummary
-	ServiceAccount string
-	Selector       map[string]string
-	Labels         map[string]string
-	// Annotations are the workload's declared annotations, carried through to
-	// the emitted fact's optional Annotations field. It exists to surface the
-	// ArgoCD argocd.argoproj.io/tracking-id annotation, the declared->live
-	// identity signal #5471 F2 introduces. Nil when the source object had no
-	// annotations or none were observed.
-	Annotations         map[string]string
-	GenerationID        string
-	CollectorInstanceID string
-	FencingToken        int64
-	ObservedAt          time.Time
-	SourceURI           string
-	// DesiredReplicas is the DESIRED replica count from a Deployment,
-	// ReplicaSet, or StatefulSet's .Spec.Replicas, or a DaemonSet's OBSERVED
-	// .Status.DesiredNumberScheduled (a DaemonSet has no replica spec; its
-	// per-node scheduling count is the closest analogue). Nil for a Pod, Job,
-	// or CronJob observation.
-	DesiredReplicas *int32
-	// ReadyReplicas is the OBSERVED ready replica count from a Deployment,
-	// ReplicaSet, or StatefulSet's .Status.ReadyReplicas, or a DaemonSet's
-	// .Status.NumberReady. Nil for a Pod, Job, or CronJob observation.
-	ReadyReplicas *int32
-	// AvailableReplicas is the OBSERVED available replica count from a
-	// Deployment, ReplicaSet, or StatefulSet's .Status.AvailableReplicas, or a
-	// DaemonSet's .Status.NumberAvailable. Nil for a Pod, Job, or CronJob
-	// observation.
-	AvailableReplicas *int32
-	// PodPhase is the OBSERVED pod lifecycle phase from a Pod's
-	// .Status.Phase. Nil for every other workload kind (Deployment,
-	// ReplicaSet, StatefulSet, DaemonSet, Job, CronJob observation).
-	PodPhase *string
-}
 
 // RelationshipObservation is the input for one kubernetes_live.relationship
 // fact. From and To are durable object identities; the edge is directed
@@ -114,71 +49,6 @@ type WarningObservation struct {
 	FencingToken        int64
 	ObservedAt          time.Time
 	SourceURI           string
-}
-
-// NewPodTemplateEnvelope builds the durable pod-template fact. It redacts
-// everything except metadata-only fields: image refs, env var names, declared
-// ports, service account, and selector/label metadata.
-func NewPodTemplateEnvelope(observation PodTemplateObservation) (Envelope, error) {
-	if err := observation.Identity.Validate(); err != nil {
-		return Envelope{}, fmt.Errorf("pod template identity: %w", err)
-	}
-	if err := validateBoundary(observation.GenerationID, observation.CollectorInstanceID, "pod template observation"); err != nil {
-		return Envelope{}, err
-	}
-	objectID := observation.Identity.ObjectID()
-	containers := make([]kuberneteslivev1.PodTemplateContainer, 0, len(observation.Containers))
-	images := make([]string, 0, len(observation.Containers))
-	for _, container := range observation.Containers {
-		containers = append(containers, typedContainer(container))
-		if image := strings.TrimSpace(container.Image); image != "" {
-			images = append(images, image)
-		}
-	}
-	anchors := []string{objectID}
-	anchors = append(anchors, images...)
-	clusterID := observation.Identity.ClusterID
-	groupVersionResource := observation.Identity.GroupVersionResource()
-	namespace := observation.Identity.Namespace
-	name := observation.Identity.Name
-	uid := observation.Identity.UID
-	serviceAccount := strings.TrimSpace(observation.ServiceAccount)
-	payload, err := sdkfactschema.EncodeKubernetesLivePodTemplate(kuberneteslivev1.PodTemplate{
-		ObjectID:             objectID,
-		ClusterID:            &clusterID,
-		Namespace:            &namespace,
-		Name:                 &name,
-		WorkloadUID:          &uid,
-		GroupVersionResource: &groupVersionResource,
-		ServiceAccount:       &serviceAccount,
-		Containers:           containers,
-		ImageRefs:            images,
-		Selector:             sortedStringMap(observation.Selector),
-		Labels:               sortedStringMap(observation.Labels),
-		Annotations:          sortedStringMap(observation.Annotations),
-		CorrelationAnchors:   anchors,
-		DesiredReplicas:      observation.DesiredReplicas,
-		ReadyReplicas:        observation.ReadyReplicas,
-		AvailableReplicas:    observation.AvailableReplicas,
-		PodPhase:             observation.PodPhase,
-	})
-	if err != nil {
-		return Envelope{}, fmt.Errorf("encode kubernetes_live.pod_template payload: %w", err)
-	}
-	payload["collector_instance_id"] = observation.CollectorInstanceID
-	return newEnvelope(
-		observation.Identity.ClusterID,
-		KubernetesPodTemplateFactKind,
-		KubernetesPodTemplateSchemaVersion,
-		objectID,
-		observation.GenerationID,
-		observation.CollectorInstanceID,
-		observation.FencingToken,
-		observation.ObservedAt,
-		observation.SourceURI,
-		objectID,
-		payload,
-	)
 }
 
 // NewRelationshipEnvelope builds the durable relationship fact for one directed
@@ -281,39 +151,54 @@ func NewWarningEnvelope(observation WarningObservation) (Envelope, error) {
 	)
 }
 
-func typedContainer(container ContainerSummary) kuberneteslivev1.PodTemplateContainer {
-	ports := make([]int32, 0, len(container.Ports))
-	ports = append(ports, container.Ports...)
-	sort.Slice(ports, func(i, j int) bool { return ports[i] < ports[j] })
-	envKeys := append([]string(nil), container.EnvKeys...)
-	sort.Strings(envKeys)
-	name := strings.TrimSpace(container.Name)
-	image := strings.TrimSpace(container.Image)
-	init := container.Init
-	envFromSecret := container.EnvFromSecret
-	pc := kuberneteslivev1.PodTemplateContainer{
-		Name:          &name,
-		Image:         &image,
-		Init:          &init,
-		Ports:         ports,
-		EnvKeys:       envKeys,
-		EnvFromSecret: &envFromSecret,
-	}
-	if digest := strings.TrimSpace(container.ResolvedImageDigest); digest != "" {
-		resolvedImageDigest := new(string)
-		*resolvedImageDigest = digest
-		pc.ResolvedImageDigest = resolvedImageDigest
-	}
-	return pc
+// valueBoundSafeKeys lists the SDK redaction-safe key names whose carve-out
+// is bound to the value: env_from_secret and
+// bearer_token_authentication_enabled admit only a bool, and http_tokens and
+// imds_http_tokens admit only the IMDSv2 mode "required" or "optional".
+// sdkcollector.IsSensitiveKeyName reports these names safe because it has no
+// value context, but the result validator rejects an arbitrary label string
+// under any of them. These are the SDK's redactionValueBoundKeys and
+// redactionIMDSModeBoundKeys at the pinned eshu-sdk/collector version.
+var valueBoundSafeKeys = map[string]struct{}{
+	"env_from_secret":                     {},
+	"bearer_token_authentication_enabled": {},
+	"http_tokens":                         {},
+	"imds_http_tokens":                    {},
 }
 
-func sortedStringMap(input map[string]string) map[string]string {
-	if len(input) == 0 {
-		return nil
+// isUnsafeEmittedStringMapKey reports whether key must be dropped from an
+// emitted label, selector, or annotation map: either the SDK classifies it as
+// sensitive-shaped, or it is a value-bound SDK safe key (matched
+// case-insensitively) whose string value the validator would reject.
+func isUnsafeEmittedStringMapKey(key string) bool {
+	if sdkcollector.IsSensitiveKeyName(key) {
+		return true
 	}
-	output := make(map[string]string, len(input))
+	_, bound := valueBoundSafeKeys[strings.ToLower(key)]
+	return bound
+}
+
+// sortedStringMap copies a label, selector, or annotation map for emission,
+// trimming keys and dropping every key isUnsafeEmittedStringMapKey reports.
+// Ordinary keys such as secrets-store.csi.k8s.io/used or
+// reconcile.external-secrets.io/created-by trip the SDK sensitive-name
+// heuristic, and a value-bound safe name such as env_from_secret is admitted
+// only for a bool or enum value; the result validator rejects either in a
+// payload, which would fail the whole cluster snapshot. Selector matching
+// reads the raw observation maps before encoding, so dropping a key here
+// never changes which objects a selector matched. It returns nil when no safe
+// key remains.
+func sortedStringMap(input map[string]string) map[string]string {
+	var output map[string]string
 	for key, value := range input {
-		output[strings.TrimSpace(key)] = value
+		key = strings.TrimSpace(key)
+		if isUnsafeEmittedStringMapKey(key) {
+			continue
+		}
+		if output == nil {
+			output = make(map[string]string, len(input))
+		}
+		output[key] = value
 	}
 	return output
 }
