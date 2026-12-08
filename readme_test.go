@@ -58,7 +58,7 @@ func TestReadmeProofClaimsCoverPodTemplateFullHarness(t *testing.T) {
 	text := string(raw)
 	for _, want := range []string{
 		"including `pod_template`",
-		"all 23 emitted kinds",
+		"all 26 emitted kinds",
 		"containers.env_from_secret",
 		"TestExtractedPayloadsPassConformance",
 		"k8s_rbac_role",
@@ -77,9 +77,9 @@ func TestReadmeProofClaimsCoverPodTemplateFullHarness(t *testing.T) {
 			t.Errorf("README.md still mentions spent exclusion %q", gone)
 		}
 	}
-	for _, stale := range []string{"all 10 emitted kinds", "all 10\nemitted kinds", "all 13 emitted kinds", "all 13\nemitted kinds"} {
+	for _, stale := range []string{"all 10 emitted kinds", "all 10\nemitted kinds", "all 13 emitted kinds", "all 13\nemitted kinds", "all 23 emitted kinds", "all 23\nemitted kinds"} {
 		if strings.Contains(text, stale) {
-			t.Errorf("README.md still claims %q; the manifest declares 23", stale)
+			t.Errorf("README.md still claims %q; the manifest declares 26", stale)
 		}
 	}
 }

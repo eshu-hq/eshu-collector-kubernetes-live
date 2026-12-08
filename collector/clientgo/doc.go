@@ -19,6 +19,17 @@
 // NetworkPolicies, autoscaling/v2 HPAs, policy/v1 PDBs) also degrade a
 // NotFound list (an unserved API) to a partial resource_unavailable result.
 //
+// Optional CRD families (#40: External Secrets, Secrets Store CSI, Gateway
+// API, Argo CD, Flux) are probed with one per-group-version discovery lookup
+// and listed through a dynamic client (WithDynamicClient; DefaultFactory
+// builds it from the same rest.Config). An unserved family is skipped
+// silently; External Secrets falls back to v1beta1 only when v1 is not
+// served. A forbidden family or a failed group discovery is a scoped gap,
+// while a transport error on discovery fails the claim so it retries. Custom
+// resources are read field by field through unstructured helpers that treat
+// a malformed field as absent; templates, Helm values, provider auth
+// parameters, and condition messages are never read.
+//
 // The adapter is read-only and metadata-only by construction: it maps typed
 // objects into the collector's neutral metadata views, never calls the Secrets
 // API at all, maps only ConfigMap data key names (never values), and never

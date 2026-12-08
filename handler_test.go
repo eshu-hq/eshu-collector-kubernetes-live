@@ -119,6 +119,10 @@ func (s *stubLiveClient) ListPodDisruptionBudgets(context.Context) (corecollecto
 	return emptyList[corecollector.PDBObject](), nil
 }
 
+func (s *stubLiveClient) ListOptionalResources(context.Context) (corecollector.OptionalResources, error) {
+	return corecollector.OptionalResources{}, nil
+}
+
 // emptyLiveClientFactory is the no-cluster backend behind the envelope
 // acceptance tests: it implements the client seam with no data.
 type emptyLiveClientFactory struct{}

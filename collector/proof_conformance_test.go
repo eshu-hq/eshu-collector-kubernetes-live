@@ -20,8 +20,8 @@ import (
 
 // proofManifest declares this producer's emitted families for the
 // conformance harness: the 4 in-tree kubernetes_live kinds, the 9 posture
-// kinds, and the 10 #39 object kinds the manifest/contract/grants advertise
-// (23 total), all reported
+// kinds, and the 10 #39 object kinds plus the 3 #40 optional-CRD kinds the
+// manifest/contract/grants advertise (26 total), all reported
 // confidence, all trusted to this producer's two collector kinds. The
 // fixture pack pins 10 of them; the remaining three (rbac_role,
 // rbac_binding, pod_identity_association) are proven by synthetic fixtures

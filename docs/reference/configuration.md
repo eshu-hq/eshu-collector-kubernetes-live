@@ -51,7 +51,13 @@ CronJobs), Services, Ingresses, ServiceAccounts, Roles,
 ClusterRoles, RoleBindings, ClusterRoleBindings, Nodes,
 PersistentVolumes, PersistentVolumeClaims, ConfigMaps,
 NetworkPolicies, `autoscaling/v2` HorizontalPodAutoscalers, and
-`policy/v1` PodDisruptionBudgets. This repo ships no RBAC
+`policy/v1` PodDisruptionBudgets. When the cluster serves them, it
+also lists `externalsecrets` (`external-secrets.io`),
+`secretproviderclasses` (`secrets-store.csi.x-k8s.io`), `gateways`,
+`httproutes`, and `grpcroutes` (`gateway.networking.k8s.io`),
+`applications` and `applicationsets` (`argoproj.io`),
+`kustomizations` (`kustomize.toolkit.fluxcd.io`), and
+`helmreleases` (`helm.toolkit.fluxcd.io`). This repo ships no RBAC
 manifest, so grant the collector identity only `list` on that
 read-only set and stop there; it needs no write verbs.
 

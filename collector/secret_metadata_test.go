@@ -43,7 +43,11 @@ func TestSecretObjectIDIsPinnedAndUIDFree(t *testing.T) {
 func TestInferredSecretMetadataFromWorkloadsAndIngressTLS(t *testing.T) {
 	t.Parallel()
 
-	envelopes := collectCore(t, coreObjectsClient()).Envelopes
+	// Workload and Ingress references only; optional_crds_test.go covers the
+	// ExternalSecret and SecretProviderClass targets.
+	client := coreObjectsClient()
+	client.optional = OptionalResources{}
+	envelopes := collectCore(t, client).Envelopes
 	secrets := envelopesOfKind(envelopes, KubernetesSecretMetadataFactKind)
 	byName := map[string]map[string]any{}
 	for _, envelope := range secrets {
@@ -108,8 +112,8 @@ func TestSecretMetadataProviderSwapKeepsSchemaAndObjectID(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("Next() = ok %v, err %v", ok, err)
 	}
-	if len(provider.refs) != 5 {
-		t.Fatalf("provider saw %d refs, want 5 (2 deployment, 2 pod, 1 ingress TLS)", len(provider.refs))
+	if len(provider.refs) != 8 {
+		t.Fatalf("provider saw %d refs, want 8 (2 deployment, 2 pod, 1 ingress TLS, 3 external-secret targets)", len(provider.refs))
 	}
 	payload := onlyPayload(t, snapshot.Envelopes, KubernetesSecretMetadataFactKind)
 	wantField(t, payload, "object_id", SecretObjectID("prod-us-east-1", "shop", "db-creds"))
@@ -159,8 +163,8 @@ func TestBlankSecretReferenceNamesNeverReachTheProvider(t *testing.T) {
 	if _, _, err := source.Next(context.Background()); err != nil {
 		t.Fatalf("Next() error = %v", err)
 	}
-	if len(provider.refs) != 5 {
-		t.Fatalf("provider saw %d refs (%+v), want 5 with blank names skipped", len(provider.refs), provider.refs)
+	if len(provider.refs) != 8 {
+		t.Fatalf("provider saw %d refs (%+v), want 8 with blank names skipped", len(provider.refs), provider.refs)
 	}
 	for _, ref := range provider.refs {
 		if strings.TrimSpace(ref.Name) == "" {

@@ -105,7 +105,13 @@ func (b *generationBuilder) run(ctx context.Context, client Client) error {
 	if err := b.collectCoreObjects(ctx, client); err != nil {
 		return err
 	}
-	// Last: every Secret reference (workloads, Ingress TLS) is now recorded.
+	// Optional CRDs (#40) before the secret pass: ExternalSecret and
+	// SecretProviderClass target names are Secret references too.
+	if err := b.collectOptionalResources(ctx, client); err != nil {
+		return err
+	}
+	// Last: every Secret reference (workloads, Ingress TLS, external-secret
+	// targets) is now recorded.
 	return b.emitSecretMetadata(ctx)
 }
 

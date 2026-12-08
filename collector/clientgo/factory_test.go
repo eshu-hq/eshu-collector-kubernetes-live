@@ -67,6 +67,10 @@ func TestDefaultFactoryHonorsExplicitKubeconfig(t *testing.T) {
 	if client == nil {
 		t.Fatal("Client() = nil, want a client")
 	}
+	adapter, ok := client.(*Adapter)
+	if !ok || adapter.dynamic == nil {
+		t.Fatalf("Client() = %T, want an *Adapter wired with a dynamic client for optional CRDs", client)
+	}
 }
 
 // TestRESTConfigRejectsUnusableAuth proves every auth mode fails closed with

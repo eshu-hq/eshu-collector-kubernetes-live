@@ -27,6 +27,19 @@
 // single fact. A forbidden or unserved family degrades to a scoped warning and
 // a partial generation.
 //
+// Optional CRDs (eshu-hq/eshu-collector-kubernetes-live#40) add three kinds:
+// external_secret (ExternalSecret and SecretProviderClass bindings: store,
+// remote key references, target Secret names), gateway_route (Gateway API
+// routes with their resolved parent Gateways), and gitops_application (Argo
+// CD and Flux applications). Client.ListOptionalResources reports only the
+// families the cluster serves; an absent family emits nothing, and a
+// forbidden or undiscoverable one becomes a scoped warning and a partial
+// generation (OptionalResources.Gaps). Every target Secret name joins the
+// secret-metadata pass as an inferred reference. Repository and destination
+// URLs pass redact.RepoURL, which drops userinfo, the query string, and the
+// fragment. One structured log line per family records its discovery
+// outcome.
+//
 // Service and Ingress annotations pass only an exact-key allowlist
 // (FilterServiceAnnotations, FilterIngressAnnotations), never a prefix, so
 // credential-bearing controller annotations such as
