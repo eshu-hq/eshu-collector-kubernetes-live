@@ -11,15 +11,19 @@ import (
 // RepoURL returns a source-repository or cluster URL with every component
 // that can carry a credential removed: userinfo (`https://bot:TOKEN@host`,
 // `ssh://user:pass@host`), the whole query string (`?private_token=...`,
-// `?access_token=...`), and the fragment. Unlike a key-by-key query filter it
-// keeps no query parameter at all, because GitOps controllers accept
-// arbitrary provider token parameter names.
+// `?access_token=...`), the fragment, and path matrix parameters
+// (`;jsessionid=...`). Unlike a key-by-key query filter it keeps no query
+// parameter at all, because GitOps controllers accept arbitrary provider
+// token parameter names.
 //
 // The scp-like Git form `[user@]host:path` (`git@github.com:org/repo.git`),
 // which net/url cannot parse, is handled explicitly: the user is dropped and
-// `host:path` is kept. Any value net/url cannot take apart, or an opaque value
-// that carries userinfo, returns "" (fail closed): nothing can prove such a
-// string credential-free.
+// `host:path` is kept. Any value net/url cannot take apart, or any value
+// whose kept part still carries an "@", literally or as `%40` (a scheme typo
+// such as `https:/bot:TOKEN@host`, a schemeless `TOKEN@host/repo`, or a
+// numeric "port" such as `https://bot:12345/TOKEN@host` that pushes the
+// userinfo into the path), returns "" (fail closed): nothing can prove such
+// a string credential-free.
 func RepoURL(raw string) string {
 	value := strings.TrimSpace(raw)
 	if value == "" {
@@ -35,10 +39,18 @@ func RepoURL(raw string) string {
 		return ""
 	}
 	if parsed.Scheme == "" || parsed.Host == "" {
-		if CarriesUserinfo(value) {
+		if CarriesUserinfo(value) || carriesAt(stripQueryAndFragment(value)) {
 			return ""
 		}
 		return stripQueryAndFragment(value)
+	}
+	if strings.ContainsAny(parsed.Host, "@;") || strings.Contains(parsed.Opaque, "@") {
+		return ""
+	}
+	parsed.Path = stripQueryAndFragment(parsed.Path)
+	parsed.RawPath = stripQueryAndFragment(parsed.RawPath)
+	if strings.Contains(parsed.Path, "@") || strings.Contains(parsed.RawPath, "@") {
+		return ""
 	}
 	parsed.User = nil
 	parsed.RawQuery = ""
@@ -51,13 +63,19 @@ func RepoURL(raw string) string {
 // scpLike splits the scp-like Git syntax `[user@]host:path`. The authority is
 // everything before the first "/"; the host follows its last "@" and must be
 // followed by ":" and be a plain host name, so an opaque `scheme:user@host/x`
-// value (no ":" after the "@") is not mistaken for it.
+// value (no ":" after the "@") is not mistaken for it. A value that carries
+// an "@" outside that authority (`https:/bot:TOKEN@host`, or an scp password
+// containing "/") is never scp-like, and neither is one whose path still
+// carries an "@" or reads as a URL (`host:https://...`).
 func scpLike(value string) (host, path string, ok bool) {
 	authority := value
 	if slash := strings.IndexByte(value, '/'); slash >= 0 {
 		authority = value[:slash]
 	}
 	start := strings.LastIndexByte(authority, '@') + 1
+	if start == 0 && carriesAt(value) {
+		return "", "", false
+	}
 	colon := strings.IndexByte(authority[start:], ':')
 	if colon <= 0 {
 		return "", "", false
@@ -66,7 +84,39 @@ func scpLike(value string) (host, path string, ok bool) {
 	if !isHostName(host) {
 		return "", "", false
 	}
-	return host, value[start+colon+1:], true
+	path = value[start+colon+1:]
+	if carriesAt(stripQueryAndFragment(path)) || hasSchemePrefix(path) {
+		return "", "", false
+	}
+	return host, path, true
+}
+
+// carriesAt reports whether value holds an "@" literally or percent-encoded
+// (`%40`), or has an escape that cannot be decoded: any of them can hide
+// userinfo, so a fail-closed caller drops the value.
+func carriesAt(value string) bool {
+	if strings.Contains(value, "@") {
+		return true
+	}
+	decoded, err := url.PathUnescape(value)
+	return err != nil || strings.Contains(decoded, "@")
+}
+
+// hasSchemePrefix reports whether value starts with `scheme:/`.
+func hasSchemePrefix(value string) bool {
+	colon := strings.Index(value, ":/")
+	if colon <= 0 {
+		return false
+	}
+	for i, r := range value[:colon] {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+		case i > 0 && (r >= '0' && r <= '9' || r == '+' || r == '-' || r == '.'):
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // isHostName reports whether value contains only host-name characters.
@@ -81,9 +131,10 @@ func isHostName(value string) bool {
 	return value != ""
 }
 
-// stripQueryAndFragment cuts value at its first "?" or "#".
+// stripQueryAndFragment cuts value at its first "?", "#", or ";" (a path
+// matrix parameter such as `;jsessionid=...`).
 func stripQueryAndFragment(value string) string {
-	if cut := strings.IndexAny(value, "?#"); cut >= 0 {
+	if cut := strings.IndexAny(value, "?#;"); cut >= 0 {
 		return value[:cut]
 	}
 	return value

@@ -27,8 +27,10 @@ import (
 // inferred from references in the collector package.
 
 // paginateOptional is paginate plus NotFound -> partial with
-// collector.WarningResourceUnavailable. It is used only for the #39 families;
-// a NotFound on the in-tree families stays a hard error.
+// collector.WarningResourceUnavailable. It is used for the #39 core families
+// and the #40 optional CRD lists (optional.go), where a resource can vanish
+// between discovery and list; a NotFound on the in-tree families stays a
+// hard error.
 func (a *Adapter) paginateOptional(ctx context.Context, page func(metav1.ListOptions) (string, error)) (bool, string, error) {
 	partial, reason, err := a.paginate(ctx, page)
 	if err != nil && apierrors.IsNotFound(err) {

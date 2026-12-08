@@ -132,7 +132,9 @@ type GatewayRouteObject struct {
 	TLSSecretNames        []string
 }
 
-// GatewayParentRefSummary is one route parentRefs entry.
+// GatewayParentRefSummary is one route parentRefs entry with Gateway API
+// defaults resolved. Group "" is the explicit core group (a GAMMA Service
+// parent), not a missing value.
 type GatewayParentRefSummary struct {
 	Group, Kind, Namespace, Name, SectionName string
 }
@@ -306,7 +308,11 @@ func NewGatewayRouteEnvelope(fc ObjectFactContext, route GatewayRouteObject) (En
 	})
 }
 
-// gatewayParentRefs sorts and deduplicates parent refs.
+// gatewayParentRefs sorts and deduplicates parent refs. Group arrives with
+// its Gateway API default already resolved, so it is always emitted: an empty
+// Group is the explicit core group (a GAMMA Service parent) and is written as
+// "", never dropped to absent where a reader would default it to
+// gateway.networking.k8s.io.
 func gatewayParentRefs(refs []GatewayParentRefSummary) []kuberneteslivev1.GatewayParentRef {
 	byKey := make(map[string]GatewayParentRefSummary, len(refs))
 	for _, ref := range refs {
@@ -320,7 +326,7 @@ func gatewayParentRefs(refs []GatewayParentRefSummary) []kuberneteslivev1.Gatewa
 	for _, key := range keys {
 		ref := byKey[key]
 		out = append(out, kuberneteslivev1.GatewayParentRef{
-			Group: optionalString(ref.Group), Kind: optionalString(ref.Kind),
+			Group: stringPtr(strings.TrimSpace(ref.Group)), Kind: optionalString(ref.Kind),
 			Namespace: optionalString(ref.Namespace), Name: optionalString(ref.Name),
 			SectionName: optionalString(ref.SectionName),
 		})
@@ -353,8 +359,10 @@ func gatewayBackendRefs(refs []GatewayBackendRefSummary) []kuberneteslivev1.Gate
 
 // NewGitOpsApplicationEnvelope builds the kubernetes_live.gitops_application
 // fact. RepoURL and DestinationServer pass redact.RepoURL, which strips
-// userinfo, the whole query string, and the fragment, so an embedded token
-// never reaches a fact.
+// userinfo, the whole query string, the fragment, and path matrix parameters,
+// so an embedded token never reaches a fact. Chart passes it too whenever it
+// is URL-shaped (a Flux HelmRelease chart can be an `oci://` or `https://`
+// reference carrying credentials); a bare chart name is kept verbatim.
 func NewGitOpsApplicationEnvelope(fc ObjectFactContext, application GitOpsApplicationObject) (Envelope, error) {
 	return fc.objectEnvelope(application.Meta, KubernetesGitOpsApplicationFactKind, func(base objectBase) (map[string]any, error) {
 		return sdkfactschema.EncodeKubernetesLiveGitOpsApplication(kuberneteslivev1.GitOpsApplication{
@@ -363,7 +371,7 @@ func NewGitOpsApplicationEnvelope(fc ObjectFactContext, application GitOpsApplic
 			ControllerKind:       optionalString(application.ControllerKind),
 			RepoURL:              optionalString(redact.RepoURL(application.RepoURL)),
 			Path:                 optionalString(application.Path),
-			Chart:                optionalString(application.Chart),
+			Chart:                optionalString(sanitizeChart(application.Chart)),
 			TargetRevision:       optionalString(application.TargetRevision),
 			SyncedRevision:       optionalString(application.SyncedRevision),
 			SyncStatus:           optionalString(application.SyncStatus),
@@ -407,4 +415,18 @@ func copyInt32(value *int32) *int32 {
 		return nil
 	}
 	return int32Ptr(*value)
+}
+
+// stringPtr returns a pointer to a copy of value, including "".
+func stringPtr(value string) *string {
+	return &value
+}
+
+// sanitizeChart passes a URL-shaped chart reference (one carrying "://" or
+// "@") through redact.RepoURL and returns a bare chart name unchanged.
+func sanitizeChart(chart string) string {
+	if strings.Contains(chart, "://") || strings.Contains(chart, "@") {
+		return redact.RepoURL(chart)
+	}
+	return chart
 }

@@ -6,6 +6,7 @@ package clientgo
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +18,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
@@ -76,9 +79,10 @@ func TestOptionalAllPresentCollectsEveryFamilyOnce(t *testing.T) {
 	if len(out.Gaps) != 0 {
 		t.Fatalf("gaps = %+v, want none", out.Gaps)
 	}
-	if len(out.ExternalSecrets) != 2 || len(out.GatewayRoutes) != 2 || len(out.GitOpsApplications) != 4 {
-		t.Fatalf("counts = %d external secrets, %d routes, %d apps; want 2, 2, 4",
-			len(out.ExternalSecrets), len(out.GatewayRoutes), len(out.GitOpsApplications))
+	wantApps := 4 + len(bypassRepoURLs)
+	if len(out.ExternalSecrets) != 2 || len(out.GatewayRoutes) != 2 || len(out.GitOpsApplications) != wantApps {
+		t.Fatalf("counts = %d external secrets, %d routes, %d apps; want 2, 2, %d",
+			len(out.ExternalSecrets), len(out.GatewayRoutes), len(out.GitOpsApplications), wantApps)
 	}
 	for _, binding := range out.ExternalSecrets {
 		if binding.SourceKind == "ExternalSecret" && binding.Meta.Version != "v1" {
@@ -231,7 +235,7 @@ func TestOptionalGroupDiscoveryFailureIsScoped(t *testing.T) {
 				t.Errorf("%s: gap %s = %q, want discovery_failed", name, scope, got[scope])
 			}
 		}
-		if len(got) != 3 || len(out.ExternalSecrets) != 2 || len(out.GitOpsApplications) != 4 {
+		if len(got) != 3 || len(out.ExternalSecrets) != 2 || len(out.GitOpsApplications) != 4+len(bypassRepoURLs) {
 			t.Errorf("%s: gaps %v, %d external secrets, %d apps; want only Gateway API degraded", name, got, len(out.ExternalSecrets), len(out.GitOpsApplications))
 		}
 	}
@@ -347,5 +351,121 @@ func TestOptionalListsPaginate(t *testing.T) {
 		if limit != 1 {
 			t.Fatalf("Limit = %d, want the adapter page size", limit)
 		}
+	}
+}
+
+// TestOptionalCancelledContextStopsBeforeDiscovery proves a cancelled claim
+// context fails ListOptionalResources with context.Canceled before any
+// discovery lookup or dynamic list is issued.
+func TestOptionalCancelledContextStopsBeforeDiscovery(t *testing.T) {
+	t.Parallel()
+
+	client := fake.NewClientset()
+	adapter, dynamicClient := canaryAdapter(t, client)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := adapter.ListOptionalResources(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ListOptionalResources(cancelled) error = %v, want context.Canceled", err)
+	}
+	if got := len(client.Actions()); got != 0 {
+		t.Fatalf("discovery actions = %d (%v), want none after cancellation", got, client.Actions())
+	}
+	if got := len(dynamicClient.Actions()); got != 0 {
+		t.Fatalf("dynamic actions = %d, want none after cancellation", got)
+	}
+}
+
+// TestOptionalFallbackProbeNamesTheFailingVersion proves a degraded probe
+// reports the group-version whose discovery failed (v1beta1), not the first
+// preferred version.
+func TestOptionalFallbackProbeNamesTheFailingVersion(t *testing.T) {
+	t.Parallel()
+
+	client := fake.NewClientset()
+	serveGroupVersions(t, client, map[string][]string{"external-secrets.io/v1": {"secretstores"}})
+	adapter := NewAdapter(client, WithDynamicClient(newOptionalDynamic()))
+	failing := schema.GroupVersion{Group: "external-secrets.io", Version: "v1beta1"}
+	adapter.discovery = stubDiscovery{inner: client.Discovery(), errs: map[string]error{
+		failing.String(): &discovery.ErrGroupDiscoveryFailed{Groups: map[schema.GroupVersion]error{failing: errors.New("stale")}},
+	}}
+	out := listOptional(t, adapter)
+	for _, probe := range out.Probes {
+		if probe.ResourceScope != collector.ResourceScopeExternalSecrets {
+			continue
+		}
+		if probe.GroupVersion != failing.String() || probe.Outcome != collector.OptionalProbeDiscoveryFailed {
+			t.Fatalf("external secrets probe = %+v, want %s discovery_failed", probe, failing)
+		}
+		return
+	}
+	t.Fatalf("no external secrets probe in %+v", out.Probes)
+}
+
+// TestOptionalRoutesResolveGatewaysThroughDynamicClient proves the Gateway
+// list really reaches routes through the dynamic client: the checkout route
+// names the https listener and resolves the Gateway's class, address, and
+// that listener's certificate Secret name.
+func TestOptionalRoutesResolveGatewaysThroughDynamicClient(t *testing.T) {
+	t.Parallel()
+
+	adapter, _ := canaryAdapter(t, fake.NewClientset())
+	out := listOptional(t, adapter)
+	for _, route := range out.GatewayRoutes {
+		if route.Meta.Name != "checkout" {
+			continue
+		}
+		if route.GatewayClassName != "istio" || !reflect.DeepEqual(route.LoadBalancerIngresses, []string{"10.0.0.5"}) ||
+			!reflect.DeepEqual(route.TLSSecretNames, []string{"public-tls"}) {
+			t.Fatalf("checkout route = class %q addresses %v tls %v; want istio [10.0.0.5] [public-tls]",
+				route.GatewayClassName, route.LoadBalancerIngresses, route.TLSSecretNames)
+		}
+		return
+	}
+	t.Fatalf("no checkout route in %+v", out.GatewayRoutes)
+}
+
+// ctxKey tags the context the optional probe must hand to discovery.
+type ctxKey struct{}
+
+// ctxRecordingDiscovery implements the context-aware discovery call and
+// records the tag carried by each context it receives.
+type ctxRecordingDiscovery struct {
+	stubDiscovery
+	seen *[]any
+}
+
+func (d ctxRecordingDiscovery) ServerResourcesForGroupVersionWithContext(ctx context.Context, gv string) (*metav1.APIResourceList, error) {
+	*d.seen = append(*d.seen, ctx.Value(ctxKey{}))
+	return d.ServerResourcesForGroupVersion(gv)
+}
+
+// TestOptionalDiscoveryReceivesTheClaimContext proves the probe passes the
+// caller's context to a context-aware discoverer, and that the production
+// clientset's discoverer is one.
+func TestOptionalDiscoveryReceivesTheClaimContext(t *testing.T) {
+	t.Parallel()
+
+	client := fake.NewClientset()
+	adapter, _ := canaryAdapter(t, client)
+	var seen []any
+	adapter.discovery = ctxRecordingDiscovery{stubDiscovery: stubDiscovery{inner: client.Discovery()}, seen: &seen}
+	if _, err := adapter.ListOptionalResources(context.WithValue(context.Background(), ctxKey{}, "claim")); err != nil {
+		t.Fatalf("ListOptionalResources() error = %v", err)
+	}
+	if len(seen) == 0 {
+		t.Fatal("context-aware discovery was never called")
+	}
+	for _, tag := range seen {
+		if tag != "claim" {
+			t.Fatalf("discovery saw context tag %v, want the caller's claim context", tag)
+		}
+	}
+	real, err := kubernetes.NewForConfig(&rest.Config{Host: "https://127.0.0.1:1"})
+	if err != nil {
+		t.Fatalf("NewForConfig() error = %v", err)
+	}
+	if _, ok := real.Discovery().(contextGroupVersionDiscoverer); !ok {
+		t.Fatalf("production discovery %T lacks the context-aware call", real.Discovery())
 	}
 }

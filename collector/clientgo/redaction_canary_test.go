@@ -202,6 +202,7 @@ func TestRedactionCanaryNeverLeaks(t *testing.T) {
 			t.Errorf("result carries no %s fact; the canary must cover every #39/#40 object kind (got %v)", kind, kinds)
 		}
 	}
+	assertCanaryRouteResolved(t, result.Facts)
 	if kinds[kubelive.FactKindSecretMetadata] != 6 {
 		t.Errorf("secret_metadata facts = %d, want 6 (db-creds, pull-secret, tls-certs, shop-tls, and the checkout-db and spc-tls external-secret targets)", kinds[kubelive.FactKindSecretMetadata])
 	}
@@ -346,4 +347,43 @@ func TestSensitiveShapedLabelsAreDroppedNotRejected(t *testing.T) {
 	if len(checked) != 5 {
 		t.Fatalf("checked kinds = %v, want node, pod_template, service, config_map, and pvc", checked)
 	}
+}
+
+// assertCanaryRouteResolved proves the checkout gateway_route fact carries
+// the class and listener TLS Secret name resolved from its parent Gateway
+// through the dynamic client, and keeps the GAMMA Service parent's explicit
+// empty group.
+func assertCanaryRouteResolved(t *testing.T, facts []sdk.Fact) {
+	t.Helper()
+	for _, fact := range facts {
+		if fact.Kind != corecollector.KubernetesGatewayRouteFactKind {
+			continue
+		}
+		raw, err := json.Marshal(fact.Payload)
+		if err != nil {
+			t.Fatalf("marshal gateway_route payload: %v", err)
+		}
+		var route struct {
+			Name       string              `json:"name"`
+			Class      string              `json:"gateway_class_name"`
+			TLS        []string            `json:"tls_secret_names"`
+			ParentRefs []map[string]string `json:"parent_refs"`
+		}
+		if err := json.Unmarshal(raw, &route); err != nil {
+			t.Fatalf("decode gateway_route payload: %v", err)
+		}
+		if route.Name != "checkout" {
+			continue
+		}
+		if route.Class != "istio" || len(route.TLS) != 1 || route.TLS[0] != "public-tls" {
+			t.Fatalf("checkout route = class %q tls %v, want istio [public-tls]", route.Class, route.TLS)
+		}
+		for _, parent := range route.ParentRefs {
+			if group, ok := parent["group"]; ok && group == "" && parent["kind"] == "Service" {
+				return
+			}
+		}
+		t.Fatalf("checkout route parent_refs = %v, want a Service parent with group \"\"", route.ParentRefs)
+	}
+	t.Fatal("no checkout gateway_route fact")
 }

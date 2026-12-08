@@ -59,10 +59,13 @@ func optionalResourcesFixture() OptionalResources {
 			RouteKind: "HTTPRoute", GatewayClassName: "istio",
 			Hostnames:             []string{"shop.example.test", "api.example.test", "shop.example.test"},
 			LoadBalancerIngresses: []string{"10.0.0.5"},
-			ParentRefs:            []GatewayParentRefSummary{{Group: "gateway.networking.k8s.io", Kind: "Gateway", Namespace: "infra", Name: "public", SectionName: "https"}},
-			BackendRefs:           []GatewayBackendRefSummary{{Kind: "Service", Namespace: "shop", Name: "checkout", Port: &port, Weight: &weight}},
-			Paths:                 []string{"/checkout", "/api"},
-			TLSSecretNames:        []string{"public-tls"},
+			ParentRefs: []GatewayParentRefSummary{
+				{Group: "gateway.networking.k8s.io", Kind: "Gateway", Namespace: "infra", Name: "public", SectionName: "https"},
+				{Group: "", Kind: "Service", Namespace: "shop", Name: "checkout-mesh"},
+			},
+			BackendRefs:    []GatewayBackendRefSummary{{Kind: "Service", Namespace: "shop", Name: "checkout", Port: &port, Weight: &weight}},
+			Paths:          []string{"/checkout", "/api"},
+			TLSSecretNames: []string{"public-tls"},
 		}},
 		GitOpsApplications: []GitOpsApplicationObject{
 			{
@@ -77,6 +80,18 @@ func optionalResourcesFixture() OptionalResources {
 			{
 				Meta:           ObjectMeta{APIGroup: "kustomize.toolkit.fluxcd.io", Version: "v1", Resource: "kustomizations", Namespace: "flux-system", Name: "apps", UID: "uid-ks"},
 				ControllerKind: "flux", Path: "./apps", SyncedRevision: "main@sha1:abc", SyncStatus: "ReconciliationSucceeded",
+			},
+			{
+				Meta:           ObjectMeta{APIGroup: "helm.toolkit.fluxcd.io", Version: "v2", Resource: "helmreleases", Namespace: "flux-system", Name: "redis", UID: "uid-hr"},
+				ControllerKind: "flux", Chart: "oci://bot:" + optionalCanary + "@ghcr.io/org/charts/redis?token=" + optionalCanary,
+			},
+			{
+				Meta:           ObjectMeta{APIGroup: "helm.toolkit.fluxcd.io", Version: "v2", Resource: "helmreleases", Namespace: "flux-system", Name: "cache", UID: "uid-hr-cache"},
+				ControllerKind: "flux", Chart: "redis",
+			},
+			{
+				Meta:           ObjectMeta{APIGroup: "helm.toolkit.fluxcd.io", Version: "v2", Resource: "helmreleases", Namespace: "flux-system", Name: "typo", UID: "uid-hr-typo"},
+				ControllerKind: "flux", Chart: optionalCanary + "@ghcr.io/org/charts/redis",
 			},
 		},
 		Probes: []OptionalResourceProbe{
@@ -135,7 +150,13 @@ func TestOptionalCRDFactsCarryMappedFields(t *testing.T) {
 	wantField(t, route, "hostnames", []string{"api.example.test", "shop.example.test"})
 	wantField(t, route, "paths", []string{"/api", "/checkout"})
 	wantField(t, route, "tls_secret_names", []string{"public-tls"})
-	wantField(t, route, "parent_refs", []map[string]any{{"group": "gateway.networking.k8s.io", "kind": "Gateway", "namespace": "infra", "name": "public", "section_name": "https"}})
+	// A GAMMA Service parent keeps its explicit core group "" on the wire;
+	// dropping it to absent would let a reader re-apply the Gateway API
+	// default group.
+	wantField(t, route, "parent_refs", []map[string]any{
+		{"group": "", "kind": "Service", "namespace": "shop", "name": "checkout-mesh"},
+		{"group": "gateway.networking.k8s.io", "kind": "Gateway", "namespace": "infra", "name": "public", "section_name": "https"},
+	})
 	wantField(t, route, "backend_refs", []map[string]any{{"kind": "Service", "namespace": "shop", "name": "checkout", "port": 8080, "weight": 80}})
 	wantField(t, route, "labels", map[string]string{"app": "checkout"})
 
@@ -148,6 +169,12 @@ func TestOptionalCRDFactsCarryMappedFields(t *testing.T) {
 	flux := payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "apps")
 	wantField(t, flux, "controller_kind", "flux")
 	wantField(t, flux, "repo_url", nil)
+	// A Flux HelmRelease chart may be a credentialed URL; it passes
+	// redact.RepoURL like every other URL field, while a bare chart name is
+	// kept verbatim.
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "redis"), "chart", "oci://ghcr.io/org/charts/redis")
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "cache"), "chart", "redis")
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "typo"), "chart", nil)
 }
 
 // TestExternalSecretTargetsBecomeInferredSecretMetadata proves every Secret

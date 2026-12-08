@@ -45,12 +45,13 @@ func (r *optionalRun) collectGitOpsApplications(ctx context.Context) error {
 	return nil
 }
 
-// argoSource picks the Application spec's source: spec.source, else the
+// argoSource picks the Application spec's source: a non-empty spec.source
+// (an empty `source: {}` must not mask spec.sources), else the
 // first spec.sources entry that names a path or chart (a multi-source app's
 // "ref" values source names neither), else the first entry. It returns the
 // source and its index in spec.sources (-1 for spec.source).
 func argoSource(spec map[string]any) (map[string]any, int) {
-	if source := nestedMap(spec, "source"); source != nil {
+	if source := nestedMap(spec, "source"); len(source) > 0 {
 		return source, -1
 	}
 	sources := nestedMaps(spec, "sources")

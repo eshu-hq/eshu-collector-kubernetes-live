@@ -4,6 +4,7 @@
 package clientgo
 
 import (
+	"strconv"
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -39,9 +40,35 @@ var optionalGVRs = map[schema.GroupVersionResource]string{
 	{Group: "helm.toolkit.fluxcd.io", Version: "v2", Resource: "helmreleases"}:              "HelmReleaseList",
 }
 
-// newOptionalDynamic returns a fake dynamic client seeded with objects.
+// newOptionalDynamic returns a fake dynamic client seeded with objects. Each
+// object is stored under its explicit optionalGVRs resource: seeding through
+// the constructor would let the tracker guess the resource from the kind
+// (meta.UnsafeGuessKindToResource turns Gateway into "gatewaies"), so a
+// Gateway list would silently come back empty.
 func newOptionalDynamic(objects ...runtime.Object) *dynamicfake.FakeDynamicClient {
-	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), optionalGVRs, objects...)
+	client := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), optionalGVRs)
+	for _, object := range objects {
+		u, ok := object.(*unstructured.Unstructured)
+		if !ok {
+			panic("optional fixture objects must be *unstructured.Unstructured")
+		}
+		if err := client.Tracker().Create(optionalGVR(u), u, u.GetNamespace()); err != nil {
+			panic("seed optional fixture: " + err.Error())
+		}
+	}
+	return client
+}
+
+// optionalGVR returns the optionalGVRs resource serving u's apiVersion and
+// kind.
+func optionalGVR(u *unstructured.Unstructured) schema.GroupVersionResource {
+	gvk := u.GroupVersionKind()
+	for gvr, listKind := range optionalGVRs {
+		if gvr.Group == gvk.Group && gvr.Version == gvk.Version && listKind == gvk.Kind+"List" {
+			return gvr
+		}
+	}
+	panic("no optional resource for " + gvk.String())
 }
 
 // serveGroupVersions makes the fake clientset's discovery report resources
@@ -154,8 +181,11 @@ func canaryCRDs() []runtime.Object {
 		}),
 		crd(gatewayAPIGroup+"/v1", "HTTPRoute", "shop", "checkout", map[string]any{
 			"spec": map[string]any{
-				"hostnames":  []any{"shop.example.test"},
-				"parentRefs": []any{map[string]any{"name": "public", "namespace": "infra", "sectionName": "https"}},
+				"hostnames": []any{"shop.example.test"},
+				"parentRefs": []any{
+					map[string]any{"name": "public", "namespace": "infra", "sectionName": "https"},
+					map[string]any{"name": "checkout", "kind": "Service", "group": ""},
+				},
 				"rules": []any{map[string]any{
 					"matches":     []any{map[string]any{"path": map[string]any{"type": "PathPrefix", "value": "/checkout"}}},
 					"filters":     []any{map[string]any{"type": "RequestHeaderModifier", "requestHeaderModifier": map[string]any{"set": []any{map[string]any{"name": "Authorization", "value": canary}}}}},
@@ -203,7 +233,7 @@ func canaryCRDs() []runtime.Object {
 		}),
 		crd("helm.toolkit.fluxcd.io/v2", "HelmRelease", "flux-system", "redis", map[string]any{
 			"spec": map[string]any{
-				"chart":  map[string]any{"spec": map[string]any{"chart": "redis", "version": "18.x"}},
+				"chart":  map[string]any{"spec": map[string]any{"chart": "oci://bot:" + canaryToken + "@ghcr.io/org/charts/redis?token=" + canaryQuery, "version": "18.x"}},
 				"values": map[string]any{"password": canary},
 			},
 			"status": map[string]any{"lastAttemptedRevision": "18.1.0"},
@@ -211,11 +241,34 @@ func canaryCRDs() []runtime.Object {
 	}
 }
 
+// bypassRepoURLs are credential-bearing repoURL shapes that once slipped
+// past redact.RepoURL; canaryCRDs seeds one Argo CD Application per shape.
+var bypassRepoURLs = []string{
+	"https:/bot:" + canaryToken + "@github.com/org/repo.git",
+	"bot:abc/" + canaryToken + "@github.com:org/repo.git",
+	canaryToken + "@github.com/org/repo.git",
+	"https://user:a/" + canaryToken + "@host/repo",
+	"https://bot:12345/" + canaryToken + "%40github.com/org/repo.git",
+	"https://github.com/org/repo.git;jsessionid=" + canaryToken,
+}
+
+// bypassApplications returns one Argo CD Application per bypassRepoURLs
+// entry.
+func bypassApplications() []runtime.Object {
+	out := make([]runtime.Object, 0, len(bypassRepoURLs))
+	for i, repoURL := range bypassRepoURLs {
+		out = append(out, crd("argoproj.io/v1alpha1", "Application", "argocd", "bypass-"+strconv.Itoa(i), map[string]any{
+			"spec": map[string]any{"source": map[string]any{"repoURL": repoURL, "path": "deploy"}},
+		}))
+	}
+	return out
+}
+
 // canaryAdapter builds the adapter over client with every optional family
 // served and seeded with canaryCRDs.
 func canaryAdapter(t *testing.T, client *fake.Clientset) (*Adapter, *dynamicfake.FakeDynamicClient) {
 	t.Helper()
 	serveGroupVersions(t, client, allOptionalGroupVersions())
-	dynamicClient := newOptionalDynamic(canaryCRDs()...)
+	dynamicClient := newOptionalDynamic(append(canaryCRDs(), bypassApplications()...)...)
 	return NewAdapter(client, WithDynamicClient(dynamicClient)), dynamicClient
 }

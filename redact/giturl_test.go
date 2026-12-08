@@ -44,3 +44,70 @@ func TestRepoURLStripsCredentialsQueryAndFragment(t *testing.T) {
 		})
 	}
 }
+
+// TestRepoURLFailsClosedOnCredentialBypasses pins the shapes that once
+// slipped a token past RepoURL: a single-slash scheme typo, an scp-style
+// password containing "/", a schemeless PAT-as-username, a numeric "port"
+// that pushes the real userinfo into the path, and matrix parameters.
+func TestRepoURLFailsClosedOnCredentialBypasses(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name, in, want string
+	}{
+		{"single-slash scheme typo", "https:/bot:CANARY_TOKEN@github.com/org/repo.git", ""},
+		{"scp password with slash", "bot:abc/CANARY_TOKEN@github.com:org/repo.git", ""},
+		{"schemeless PAT as username", "CANARY_TOKEN@github.com/org/repo.git", ""},
+		{"numeric port pushes userinfo into path", "https://bot:12345/CANARY_TOKEN@github.com/org/repo.git", ""},
+		{"invalid port pushes userinfo into path", "https://user:a/CANARY_TOKEN@host/repo", ""},
+		{"scp path carrying a scheme", "github.com:https://CANARY_TOKEN@evil/x", ""},
+		{"scp path carrying an at sign", "git@github.com:org/CANARY_TOKEN@repo.git", ""},
+		{"semicolon in host", "https://github.com;token=CANARY_TOKEN/org/repo.git", ""},
+		{"jsessionid matrix param", "https://github.com/org/repo.git;jsessionid=CANARY_TOKEN", "https://github.com/org/repo.git"},
+		{"token matrix param mid path", "https://github.com/org;token=CANARY_TOKEN/repo.git", "https://github.com/org"},
+		{"scp matrix param", "git@github.com:org/repo.git;token=CANARY_TOKEN", "github.com:org/repo.git"},
+		{"http userinfo", "http://bot:CANARY_TOKEN@git.example.test/org/repo.git", "http://git.example.test/org/repo.git"},
+		{"git protocol userinfo", "git://bot:CANARY_TOKEN@git.example.test/org/repo.git", "git://git.example.test/org/repo.git"},
+		{"ipv6 host userinfo", "https://bot:CANARY_TOKEN@[2001:db8::1]:8443/org/repo.git", "https://[2001:db8::1]:8443/org/repo.git"},
+		{"ipv6 scp form", "git@[2001:db8::1]:org/repo.git", ""},
+		{"encoded single-slash scheme typo", "https:/bot:CANARY_TOKEN%40github.com/org/repo.git", ""},
+		{"encoded scp password with slash", "bot:abc/CANARY_TOKEN%40github.com:org/repo.git", ""},
+		{"encoded schemeless PAT", "CANARY_TOKEN%40github.com/org/repo.git", ""},
+		{"encoded numeric port path userinfo", "https://bot:12345/CANARY_TOKEN%40github.com/org/repo.git", ""},
+		{"encoded at in host", "https://CANARY_TOKEN%40github.com/org/repo.git", ""},
+		{"bad escape in schemeless value", "CANARY_TOKEN%zz/org", ""},
+		{"plain relative path", "deploy/checkout", "deploy/checkout"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := RepoURL(tc.in)
+			if got != tc.want {
+				t.Fatalf("RepoURL(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+			if strings.Contains(got, "CANARY") {
+				t.Fatalf("RepoURL(%q) = %q leaks the canary", tc.in, got)
+			}
+		})
+	}
+}
+
+func TestHasSchemePrefix(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]bool{
+		"https:/evil/x":   true,
+		"git+ssh://h/x":   true,
+		"s3:/bucket":      true,
+		"org/repo.git":    false,
+		":/x":             false,
+		"1abc:/x":         false,
+		"ab_c:/x":         false,
+		"org/repo:/x":     false,
+		"no-colon-at-all": false,
+	} {
+		if got := hasSchemePrefix(in); got != want {
+			t.Errorf("hasSchemePrefix(%q) = %v, want %v", in, got, want)
+		}
+	}
+}

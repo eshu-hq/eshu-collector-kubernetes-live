@@ -22,7 +22,7 @@ twenty-five are at `1.0.0`.
 | `kubernetes_live.persistent_volume_claim` | One volume claim: class, size, phase |
 | `kubernetes_live.persistent_volume` | One volume: class, size, claim, CSI handle |
 | `kubernetes_live.config_map_metadata` | One ConfigMap's key names (never values) |
-| `kubernetes_live.secret_metadata` | One Secret a workload or Ingress names (never read) |
+| `kubernetes_live.secret_metadata` | One Secret a workload, Ingress, ExternalSecret, or SecretProviderClass names (never read) |
 | `kubernetes_live.network_policy` | One network policy: selector, types, rule counts |
 | `kubernetes_live.hpa` | One autoscaler: target and replica bounds |
 | `kubernetes_live.pdb` | One disruption budget: selector and health counts |
@@ -57,9 +57,18 @@ which ones are served before listing anything:
 
 Each Secret an ExternalSecret or SecretProviderClass writes also
 gets a `kubernetes_live.secret_metadata` fact with
-`observation_source: inferred_ref`. Repository and destination URLs
-lose userinfo, the whole query string, and the fragment before
-they are emitted. Templates, Helm values, provider parameters
-other than object names, and condition messages are never read.
+`observation_source: inferred_ref`. Repository and destination URLs,
+and a Flux chart reference written as a URL, lose userinfo, the
+whole query string, the fragment, and path `;` parameters before
+they are emitted. A URL whose kept part still carries an `@`, or
+that cannot be parsed, is dropped. Templates, Helm values, provider
+parameters other than object names, and condition messages are
+never read.
+
+A route's TLS Secret names come from the listeners of its parent
+Gateways: only the named listener's when the parent reference sets
+`sectionName`, otherwise every listener's. A parent reference with
+an explicit empty `group` (a GAMMA mesh `Service` parent) keeps
+`group: ""` instead of the Gateway API default.
 
 New to the words *fact* and *claim*? [Concepts](../concepts/README.md) defines them in plain language.

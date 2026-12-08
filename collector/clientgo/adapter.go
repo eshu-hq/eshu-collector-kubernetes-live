@@ -5,6 +5,7 @@ package clientgo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
@@ -178,13 +179,21 @@ func (a *Adapter) ListReplicaSets(ctx context.Context) (collector.ListResult[col
 	return collector.ListResult[collector.WorkloadObject]{Items: items, Partial: partial, Reason: reason}, nil
 }
 
+// ErrRepeatedContinueToken reports that an API server returned a continue
+// token it had already issued in the same list, which would page forever.
+// It is a hard error, not a partial result: the claim retries rather than
+// commit a snapshot built from a server that cannot page.
+var ErrRepeatedContinueToken = errors.New("list returned a repeated continue token")
+
 // paginate drives one resource family's list to completion through continue
 // tokens. A Forbidden error becomes a partial result (warning), not a hard
 // failure, so one denied family does not abort the whole snapshot. A partial
-// failure after some pages also degrades to partial.
+// failure after some pages also degrades to partial. A continue token the
+// server already issued in this list fails with ErrRepeatedContinueToken.
 func (a *Adapter) paginate(ctx context.Context, page func(metav1.ListOptions) (string, error)) (bool, string, error) {
 	cont := ""
 	pagesFetched := 0
+	seen := map[string]struct{}{}
 	for {
 		opts := metav1.ListOptions{Limit: a.pageSize, Continue: cont}
 		next, err := page(opts)
@@ -202,6 +211,10 @@ func (a *Adapter) paginate(ctx context.Context, page func(metav1.ListOptions) (s
 		if next == "" {
 			return false, "", nil
 		}
+		if _, repeated := seen[next]; repeated {
+			return false, "", fmt.Errorf("after %d pages: %w", pagesFetched, ErrRepeatedContinueToken)
+		}
+		seen[next] = struct{}{}
 		cont = next
 	}
 }

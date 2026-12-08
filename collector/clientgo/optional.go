@@ -20,7 +20,8 @@ import (
 // Optional CRD collection (eshu-hq/eshu-collector-kubernetes-live#40).
 //
 // Each optional family is probed with one per-group-version discovery lookup
-// (ServerResourcesForGroupVersion), in preference order. The first version
+// (ServerResourcesForGroupVersionWithContext, so a cancelled claim stops
+// discovery too), in preference order. The first version
 // that serves the resource is listed with the dynamic client and the others
 // are never listed, so an External Secrets Operator serving both v1 and
 // v1beta1 is collected once, at v1. Outcomes:
@@ -41,6 +42,18 @@ import (
 type groupVersionDiscoverer interface {
 	ServerResourcesForGroupVersion(groupVersion string) (*metav1.APIResourceList, error)
 }
+
+// contextGroupVersionDiscoverer is the context-aware form of the probe's
+// discovery call. *discovery.DiscoveryClient and the client-go fake implement
+// it; the probe falls back to groupVersionDiscoverer only for a discoverer
+// that does not.
+type contextGroupVersionDiscoverer interface {
+	ServerResourcesForGroupVersionWithContext(ctx context.Context, groupVersion string) (*metav1.APIResourceList, error)
+}
+
+// The production discoverer (kubernetes.Clientset.Discovery()) must take the
+// context-aware path.
+var _ contextGroupVersionDiscoverer = (*discovery.DiscoveryClient)(nil)
 
 // optionalFamily is one optional CRD resource and its versions in preference
 // order.
@@ -111,14 +124,11 @@ func (a *Adapter) ListOptionalResources(ctx context.Context) (collector.Optional
 // arrives. Mapping per page, like the core families, keeps only one raw page
 // of custom resources (Argo Application status can be large) in memory.
 func (r *optionalRun) list(ctx context.Context, family optionalFamily, each func(version string, item *unstructured.Unstructured)) error {
-	version, outcome, err := r.resolve(family)
+	version, outcome, err := r.resolve(ctx, family)
 	if err != nil {
 		return err
 	}
 	gv := family.group + "/" + version
-	if version == "" {
-		gv = family.group + "/" + family.versions[0]
-	}
 	if outcome != collector.OptionalProbeServed {
 		r.probe(family, gv, outcome)
 		return nil
@@ -150,10 +160,15 @@ func (r *optionalRun) list(ctx context.Context, family optionalFamily, each func
 
 // resolve returns the first preferred version serving family, or an absent,
 // forbidden, or discovery_failed outcome (recording the gap for the latter
-// two).
-func (r *optionalRun) resolve(family optionalFamily) (string, string, error) {
+// two). The returned version is the one the outcome is about: the served
+// version, the version whose discovery was forbidden or failed, or the first
+// preferred version when the family is absent everywhere.
+func (r *optionalRun) resolve(ctx context.Context, family optionalFamily) (string, string, error) {
 	for _, version := range family.versions {
-		lookup := r.lookup(family.group + "/" + version)
+		lookup, err := r.lookup(ctx, family.group+"/"+version)
+		if err != nil {
+			return "", "", fmt.Errorf("discover %s/%s: %w", family.group, version, err)
+		}
 		switch {
 		case lookup.err == nil:
 			if servesResource(lookup.list, family.resource) {
@@ -162,25 +177,36 @@ func (r *optionalRun) resolve(family optionalFamily) (string, string, error) {
 		case apierrors.IsNotFound(lookup.err):
 		case apierrors.IsForbidden(lookup.err):
 			r.gap(family, collector.WarningForbiddenResource)
-			return "", collector.OptionalProbeForbidden, nil
+			return version, collector.OptionalProbeForbidden, nil
 		case discovery.IsGroupDiscoveryFailedError(lookup.err), apierrors.IsServiceUnavailable(lookup.err):
 			r.gap(family, collector.WarningDiscoveryFailed)
-			return "", collector.OptionalProbeDiscoveryFailed, nil
+			return version, collector.OptionalProbeDiscoveryFailed, nil
 		default:
 			return "", "", fmt.Errorf("discover %s/%s: %w", family.group, version, lookup.err)
 		}
 	}
-	return "", collector.OptionalProbeAbsent, nil
+	return family.versions[0], collector.OptionalProbeAbsent, nil
 }
 
-// lookup returns the cached discovery answer for gv, asking once per run.
-func (r *optionalRun) lookup(gv string) gvLookup {
+// lookup returns the cached discovery answer for gv, asking once per run. A
+// cancelled or expired ctx returns its error before any discovery call, and
+// is never cached.
+func (r *optionalRun) lookup(ctx context.Context, gv string) (gvLookup, error) {
 	if cached, ok := r.cache[gv]; ok {
-		return cached
+		return cached, nil
 	}
-	list, err := r.discovery.ServerResourcesForGroupVersion(gv)
+	if err := ctx.Err(); err != nil {
+		return gvLookup{}, err
+	}
+	var list *metav1.APIResourceList
+	var err error
+	if withContext, ok := r.discovery.(contextGroupVersionDiscoverer); ok {
+		list, err = withContext.ServerResourcesForGroupVersionWithContext(ctx, gv)
+	} else {
+		list, err = r.discovery.ServerResourcesForGroupVersion(gv)
+	}
 	r.cache[gv] = gvLookup{list: list, err: err}
-	return r.cache[gv]
+	return r.cache[gv], nil
 }
 
 // servesResource reports whether list names resource (not a subresource).

@@ -36,9 +36,10 @@
 // forbidden or undiscoverable one becomes a scoped warning and a partial
 // generation (OptionalResources.Gaps). Every target Secret name joins the
 // secret-metadata pass as an inferred reference. Repository and destination
-// URLs pass redact.RepoURL, which drops userinfo, the query string, and the
-// fragment. One structured log line per family records its discovery
-// outcome.
+// URLs, and a URL-shaped chart reference, pass redact.RepoURL, which drops
+// userinfo, the query string, the fragment, and path matrix parameters, and
+// fails closed on anything still carrying an "@". One structured log line per
+// family records its discovery outcome.
 //
 // Service and Ingress annotations pass only an exact-key allowlist
 // (FilterServiceAnnotations, FilterIngressAnnotations), never a prefix, so
