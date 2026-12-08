@@ -163,3 +163,39 @@ func TestAdapterNamespacesDegradeMidStreamPartial(t *testing.T) {
 		t.Fatalf("item count = %d, want the 4 collected before the failure", len(result.Items))
 	}
 }
+
+// TestPaginateAbortsOnRepeatedContinueToken proves a broken (often
+// aggregated) API server that keeps handing back a continue token it already
+// issued fails the list with ErrRepeatedContinueToken on the repeat instead
+// of looping forever, for an immediate repeat and for an A->B->A cycle.
+func TestPaginateAbortsOnRepeatedContinueToken(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		tokens    []string
+		wantCalls int
+	}{
+		"same token":  {tokens: []string{"tok", "tok", "tok"}, wantCalls: 2},
+		"token cycle": {tokens: []string{"a", "b", "a", "b"}, wantCalls: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			adapter := NewAdapter(fake.NewClientset())
+			calls := 0
+			_, _, err := adapter.paginate(context.Background(), func(metav1.ListOptions) (string, error) {
+				if calls >= len(tc.tokens) {
+					t.Fatalf("paginate kept listing after %d pages", calls)
+				}
+				next := tc.tokens[calls]
+				calls++
+				return next, nil
+			})
+			if !errors.Is(err, ErrRepeatedContinueToken) {
+				t.Fatalf("paginate() error = %v, want ErrRepeatedContinueToken", err)
+			}
+			if calls != tc.wantCalls {
+				t.Fatalf("page calls = %d, want %d (stop on the first repeat)", calls, tc.wantCalls)
+			}
+		})
+	}
+}

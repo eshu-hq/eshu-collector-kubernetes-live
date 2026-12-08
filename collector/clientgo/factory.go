@@ -35,13 +35,13 @@ func DefaultFactory(getenv func(string) string) collector.ClientFactory {
 		if err != nil {
 			return nil, err
 		}
-		clientset, err := NewClientset(auth)
+		clientset, dynamicClient, err := NewClients(auth)
 		if err != nil {
 			return nil, fmt.Errorf("build kubernetes client for cluster %q: %w", target.ClusterID, err)
 		}
 		// No ping here: the source issues the single recorded PingReadOnly
 		// right after the factory returns, so readiness stays one API call.
-		return NewAdapter(clientset), nil
+		return NewAdapter(clientset, WithDynamicClient(dynamicClient)), nil
 	})
 }
 

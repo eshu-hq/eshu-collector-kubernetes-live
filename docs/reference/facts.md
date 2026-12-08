@@ -5,10 +5,10 @@ identities those workloads use.
 
 The table below mirrors `spec.emittedFacts` in
 [manifest.yaml](../../manifest.yaml); update this table in the same
-change as the manifest. That file declares 23 fact kinds with
+change as the manifest. That file declares 26 fact kinds with
 `reported` confidence (the cluster API reported it).
 `kubernetes_live.pod_template` is at schema `1.4.0`; the other
-twenty-two are at `1.0.0`.
+twenty-five are at `1.0.0`.
 
 | Fact kind | What you get |
 |---|---|
@@ -22,10 +22,13 @@ twenty-two are at `1.0.0`.
 | `kubernetes_live.persistent_volume_claim` | One volume claim: class, size, phase |
 | `kubernetes_live.persistent_volume` | One volume: class, size, claim, CSI handle |
 | `kubernetes_live.config_map_metadata` | One ConfigMap's key names (never values) |
-| `kubernetes_live.secret_metadata` | One Secret a workload or Ingress names (never read) |
+| `kubernetes_live.secret_metadata` | One Secret a workload, Ingress, ExternalSecret, or SecretProviderClass names (never read) |
 | `kubernetes_live.network_policy` | One network policy: selector, types, rule counts |
 | `kubernetes_live.hpa` | One autoscaler: target and replica bounds |
 | `kubernetes_live.pdb` | One disruption budget: selector and health counts |
+| `kubernetes_live.external_secret` | One ExternalSecret or SecretProviderClass: store, remote key paths, target Secret names (never values) |
+| `kubernetes_live.gateway_route` | One Gateway API HTTPRoute or GRPCRoute: hosts, paths, parent Gateways, backends |
+| `kubernetes_live.gitops_application` | One Argo CD Application or ApplicationSet, or Flux Kustomization or HelmRelease: source, revisions, sync and health |
 | `k8s_service_account` | One service account (a workload identity) |
 | `k8s_rbac_role` | One RBAC role: a set of allowed actions |
 | `k8s_rbac_binding` | One binding of a role to identities |
@@ -35,5 +38,39 @@ twenty-two are at `1.0.0`.
 | `eks_irsa_annotation` | An EKS annotation that links a service account to an AWS role |
 | `eks_pod_identity_association` | An EKS Pod Identity link for a service account |
 | `secrets_iam_coverage_warning` | Secrets or IAM coverage was partial for this scope |
+
+## Optional CRD facts
+
+The last three `kubernetes_live.*` kinds above come from custom
+resources a cluster may not have. The collector asks API discovery
+which ones are served before listing anything:
+
+- Not installed: skipped, with no warning and no partial flag.
+- Forbidden, or discovery for that group failed: one scoped
+  `kubernetes_live.warning` (`forbidden_resource` or
+  `discovery_failed`) and a partial generation; everything else
+  still commits.
+- External Secrets is read at `external-secrets.io/v1` when served,
+  and at `v1beta1` only when `v1` is not, so one object is never
+  collected twice. The object ID includes the version, so an upgrade
+  from `v1beta1` to `v1` gives the same object a new ID.
+
+Each Secret an ExternalSecret or SecretProviderClass writes also
+gets a `kubernetes_live.secret_metadata` fact with
+`observation_source: inferred_ref`. Repository and destination URLs,
+and every Flux chart reference, lose userinfo, the whole query
+string, the fragment, and path `;` parameters before they are
+emitted. A bare chart name such as `redis` is kept as written. A
+value that carries an `@` or `%40` anywhere outside the userinfo,
+including inside the query, fragment, or a `;` parameter, or that
+cannot be parsed, is dropped. Templates, Helm values, provider
+parameters other than object names, and condition messages are
+never read.
+
+A route's TLS Secret names come from the listeners of its parent
+Gateways: only the named listener's when the parent reference sets
+`sectionName`, otherwise every listener's. A parent reference with
+an explicit empty `group` (a GAMMA mesh `Service` parent) keeps
+`group: ""` instead of the Gateway API default.
 
 New to the words *fact* and *claim*? [Concepts](../concepts/README.md) defines them in plain language.

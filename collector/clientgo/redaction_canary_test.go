@@ -157,7 +157,7 @@ func canaryCluster() []runtime.Object {
 // TestRedactionCanaryNeverLeaks drives the real adapter over a fake cluster
 // seeded with the canary and proves it reaches no fact payload, no
 // serialized result, and no log line, while the result still validates
-// against the contract and carries every #39 kind.
+// against the contract and carries every #39 and #40 object kind.
 func TestRedactionCanaryNeverLeaks(t *testing.T) {
 	t.Parallel()
 
@@ -166,10 +166,11 @@ func TestRedactionCanaryNeverLeaks(t *testing.T) {
 		t.Errorf("collector called %s on secrets", action.GetVerb())
 		return true, nil, nil
 	})
+	adapter, dynamicClient := canaryAdapter(t, client)
 	var logs bytes.Buffer
 	handler := kubelive.Handler{
 		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
-			return NewAdapter(client), nil
+			return adapter, nil
 		}),
 		Log: &logs,
 	}
@@ -198,18 +199,26 @@ func TestRedactionCanaryNeverLeaks(t *testing.T) {
 	}
 	for _, kind := range corecollector.KubernetesObjectFactKinds() {
 		if kinds[kind] == 0 {
-			t.Errorf("result carries no %s fact; the canary must cover every #39 kind (got %v)", kind, kinds)
+			t.Errorf("result carries no %s fact; the canary must cover every #39/#40 object kind (got %v)", kind, kinds)
 		}
 	}
-	if kinds[kubelive.FactKindSecretMetadata] != 4 {
-		t.Errorf("secret_metadata facts = %d, want 4 (db-creds, pull-secret, tls-certs, shop-tls)", kinds[kubelive.FactKindSecretMetadata])
+	assertCanaryRouteResolved(t, result.Facts)
+	if kinds[kubelive.FactKindSecretMetadata] != 6 {
+		t.Errorf("secret_metadata facts = %d, want 6 (db-creds, pull-secret, tls-certs, shop-tls, and the checkout-db and spc-tls external-secret targets)", kinds[kubelive.FactKindSecretMetadata])
 	}
 	wire, err := json.Marshal(result)
 	if err != nil {
 		t.Fatalf("marshal result: %v", err)
 	}
-	if strings.Contains(string(wire), canary) {
-		t.Error("serialized result leaks the canary")
+	for _, leak := range []string{canary, canaryToken, canaryQuery, "private_token", "secrets-store.csi.k8s.io/used", `"http_tokens"`} {
+		if strings.Contains(string(wire), leak) {
+			t.Errorf("serialized result leaks %q", leak)
+		}
+	}
+	for _, action := range dynamicClient.Actions() {
+		if action.GetResource().Resource == "secrets" {
+			t.Errorf("collector called %s on secrets through the dynamic client", action.GetVerb())
+		}
 	}
 	if strings.Contains(logs.String(), canary) {
 		t.Error("handler log leaks the canary")
@@ -245,7 +254,7 @@ func TestDegradedNewFamiliesStillValidateOnTheWire(t *testing.T) {
 	}
 	handler := kubelive.Handler{
 		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
-			return NewAdapter(client), nil
+			return NewAdapter(client, WithDynamicClient(newOptionalDynamic())), nil
 		}),
 	}
 	result, err := handler.Handle(context.Background(), kubelive.Request{
@@ -292,7 +301,7 @@ func TestSensitiveShapedLabelsAreDroppedNotRejected(t *testing.T) {
 
 	handler := kubelive.Handler{
 		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
-			return NewAdapter(fake.NewClientset(canaryCluster()...)), nil
+			return NewAdapter(fake.NewClientset(canaryCluster()...), WithDynamicClient(newOptionalDynamic())), nil
 		}),
 	}
 	result, err := handler.Handle(context.Background(), kubelive.Request{
@@ -338,4 +347,43 @@ func TestSensitiveShapedLabelsAreDroppedNotRejected(t *testing.T) {
 	if len(checked) != 5 {
 		t.Fatalf("checked kinds = %v, want node, pod_template, service, config_map, and pvc", checked)
 	}
+}
+
+// assertCanaryRouteResolved proves the checkout gateway_route fact carries
+// the class and listener TLS Secret name resolved from its parent Gateway
+// through the dynamic client, and keeps the GAMMA Service parent's explicit
+// empty group.
+func assertCanaryRouteResolved(t *testing.T, facts []sdk.Fact) {
+	t.Helper()
+	for _, fact := range facts {
+		if fact.Kind != corecollector.KubernetesGatewayRouteFactKind {
+			continue
+		}
+		raw, err := json.Marshal(fact.Payload)
+		if err != nil {
+			t.Fatalf("marshal gateway_route payload: %v", err)
+		}
+		var route struct {
+			Name       string              `json:"name"`
+			Class      string              `json:"gateway_class_name"`
+			TLS        []string            `json:"tls_secret_names"`
+			ParentRefs []map[string]string `json:"parent_refs"`
+		}
+		if err := json.Unmarshal(raw, &route); err != nil {
+			t.Fatalf("decode gateway_route payload: %v", err)
+		}
+		if route.Name != "checkout" {
+			continue
+		}
+		if route.Class != "istio" || len(route.TLS) != 1 || route.TLS[0] != "public-tls" {
+			t.Fatalf("checkout route = class %q tls %v, want istio [public-tls]", route.Class, route.TLS)
+		}
+		for _, parent := range route.ParentRefs {
+			if group, ok := parent["group"]; ok && group == "" && parent["kind"] == "Service" {
+				return
+			}
+		}
+		t.Fatalf("checkout route parent_refs = %v, want a Service parent with group \"\"", route.ParentRefs)
+	}
+	t.Fatal("no checkout gateway_route fact")
 }

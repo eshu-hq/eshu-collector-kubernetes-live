@@ -100,6 +100,7 @@ func coreObjectsClient() *fakeClient {
 			Meta:     ObjectMeta{APIGroup: "policy", Version: "v1", Resource: "poddisruptionbudgets", Namespace: "shop", Name: "web", UID: "uid-pdb"},
 			Selector: map[string]string{"app": "web"}, MinAvailable: "50%", CurrentHealthy: 2, DesiredHealthy: 1, DisruptionsAllowed: 1, ExpectedPods: 2,
 		}}},
+		optional: optionalResourcesFixture(),
 	}
 }
 
@@ -405,8 +406,10 @@ func TestSnapshotLogCountsScopedWarnings(t *testing.T) {
 	if _, _, err := source.Next(context.Background()); err != nil {
 		t.Fatalf("Next() error = %v", err)
 	}
+	// The completion line is the last one; optional-CRD probe lines precede it.
+	lines := bytes.Split(bytes.TrimSpace(buf.Bytes()), []byte("\n"))
 	var line map[string]any
-	if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+	if err := json.Unmarshal(lines[len(lines)-1], &line); err != nil {
 		t.Fatalf("log line %q: %v", buf.String(), err)
 	}
 	// One kubernetes_live.warning plus one secrets_iam_coverage_warning.

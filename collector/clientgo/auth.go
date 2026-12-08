@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -90,4 +91,22 @@ func NewClientset(auth AuthConfig) (*kubernetes.Clientset, error) {
 		return nil, fmt.Errorf("build kubernetes clientset: %w", err)
 	}
 	return clientset, nil
+}
+
+// NewClients builds the typed clientset and the dynamic client from one
+// read-only *rest.Config, so both share the auth mode, QPS, and Burst.
+func NewClients(auth AuthConfig) (*kubernetes.Clientset, *dynamic.DynamicClient, error) {
+	cfg, err := auth.RESTConfig()
+	if err != nil {
+		return nil, nil, err
+	}
+	clientset, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build kubernetes clientset: %w", err)
+	}
+	dynamicClient, err := dynamic.NewForConfig(cfg)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build kubernetes dynamic client: %w", err)
+	}
+	return clientset, dynamicClient, nil
 }

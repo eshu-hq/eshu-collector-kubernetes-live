@@ -101,6 +101,24 @@ spec:
         - 1.0.0
       sourceConfidence:
         - reported
+    - kind: kubernetes_live.external_secret
+      payloadSchemaRef: kubernetes_live.external_secret
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.gateway_route
+      payloadSchemaRef: kubernetes_live.gateway_route
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
+    - kind: kubernetes_live.gitops_application
+      payloadSchemaRef: kubernetes_live.gitops_application
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
     - kind: k8s_service_account
       payloadSchemaRef: k8s_service_account
       schemaVersions:

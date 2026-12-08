@@ -5,11 +5,13 @@ package clientgo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
@@ -20,17 +22,37 @@ import (
 // token until the API server reports the listing is complete.
 const defaultListPageSize int64 = 200
 
-// Adapter implements collector.Client against a typed client-go clientset. It
-// is read-only and metadata-only; it lists a fixed core resource set and maps
-// typed objects into the collector's neutral views.
+// Adapter implements collector.Client against a typed client-go clientset and
+// a dynamic client. It is read-only and metadata-only; it lists a fixed core
+// resource set plus the optional CRD families discovery reports as served
+// (optional.go), and maps objects into the collector's neutral views.
 type Adapter struct {
 	clientset kubernetes.Interface
+	// dynamic lists the optional CRD families. ListOptionalResources fails
+	// when it is nil rather than silently skipping every CRD.
+	dynamic dynamic.Interface
+	// discovery answers per-group-version resource lookups; nil selects
+	// clientset.Discovery().
+	discovery groupVersionDiscoverer
 	pageSize  int64
 }
 
+// AdapterOption configures an Adapter.
+type AdapterOption func(*Adapter)
+
+// WithDynamicClient sets the dynamic client the adapter lists optional CRD
+// families with. DefaultFactory always sets it.
+func WithDynamicClient(client dynamic.Interface) AdapterOption {
+	return func(a *Adapter) { a.dynamic = client }
+}
+
 // NewAdapter builds a read-only adapter from a typed clientset.
-func NewAdapter(clientset kubernetes.Interface) *Adapter {
-	return &Adapter{clientset: clientset, pageSize: defaultListPageSize}
+func NewAdapter(clientset kubernetes.Interface, opts ...AdapterOption) *Adapter {
+	adapter := &Adapter{clientset: clientset, pageSize: defaultListPageSize}
+	for _, opt := range opts {
+		opt(adapter)
+	}
+	return adapter
 }
 
 // PingReadOnly verifies read access with a single bounded namespace list.
@@ -157,13 +179,21 @@ func (a *Adapter) ListReplicaSets(ctx context.Context) (collector.ListResult[col
 	return collector.ListResult[collector.WorkloadObject]{Items: items, Partial: partial, Reason: reason}, nil
 }
 
+// ErrRepeatedContinueToken reports that an API server returned a continue
+// token it had already issued in the same list, which would page forever.
+// It is a hard error, not a partial result: the claim retries rather than
+// commit a snapshot built from a server that cannot page.
+var ErrRepeatedContinueToken = errors.New("list returned a repeated continue token")
+
 // paginate drives one resource family's list to completion through continue
 // tokens. A Forbidden error becomes a partial result (warning), not a hard
 // failure, so one denied family does not abort the whole snapshot. A partial
-// failure after some pages also degrades to partial.
+// failure after some pages also degrades to partial. A continue token the
+// server already issued in this list fails with ErrRepeatedContinueToken.
 func (a *Adapter) paginate(ctx context.Context, page func(metav1.ListOptions) (string, error)) (bool, string, error) {
 	cont := ""
 	pagesFetched := 0
+	seen := map[string]struct{}{}
 	for {
 		opts := metav1.ListOptions{Limit: a.pageSize, Continue: cont}
 		next, err := page(opts)
@@ -181,6 +211,10 @@ func (a *Adapter) paginate(ctx context.Context, page func(metav1.ListOptions) (s
 		if next == "" {
 			return false, "", nil
 		}
+		if _, repeated := seen[next]; repeated {
+			return false, "", fmt.Errorf("after %d pages: %w", pagesFetched, ErrRepeatedContinueToken)
+		}
+		seen[next] = struct{}{}
 		cont = next
 	}
 }

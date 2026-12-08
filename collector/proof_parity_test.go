@@ -147,7 +147,7 @@ func proofSplitInTree(t *testing.T, envelopes []Envelope) []Envelope {
 		case inTree[envelope.FactKind]:
 			kept = append(kept, envelope)
 		case !added[envelope.FactKind]:
-			t.Fatalf("live kind %q is neither an in-tree nor a #39 kind", envelope.FactKind)
+			t.Fatalf("live kind %q is neither an in-tree nor a #39/#40 object kind", envelope.FactKind)
 		}
 	}
 	return kept
