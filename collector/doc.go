@@ -32,7 +32,10 @@
 // credential-bearing controller annotations such as
 // alb.ingress.kubernetes.io/auth-idp-oidc never reach a fact. Every emitted
 // label, selector, and annotation map drops keys the SDK classifies as
-// sensitive-shaped (for example secrets-store.csi.k8s.io/used) instead of
-// letting the result validator reject the snapshot; selector matching reads
+// sensitive-shaped (for example secrets-store.csi.k8s.io/used) and the SDK
+// safe names whose carve-out is value-bound (env_from_secret,
+// bearer_token_authentication_enabled, http_tokens, imds_http_tokens), in any
+// case, instead of letting the result validator reject the snapshot on an
+// arbitrary label string under one of them; selector matching reads
 // the raw maps first, so relationships are unaffected.
 package collector

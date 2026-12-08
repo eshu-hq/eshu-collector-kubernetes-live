@@ -67,6 +67,11 @@ type SecretMetadataProvider interface {
 	SecretMetadata(ctx context.Context, target ClusterTarget, refs []SecretReference) ([]SecretMetadataRecord, error)
 }
 
+// secretMetadataKey identifies a Secret by its trimmed (namespace, name).
+// A struct key, unlike a "namespace/name" join, cannot collide when either
+// part contains a slash.
+type secretMetadataKey struct{ namespace, name string }
+
 // InferredSecretMetadataProvider is the default provider. It makes no API
 // call: it groups references by (namespace, name) and reports one
 // inferred_ref record per referenced Secret.
@@ -80,15 +85,15 @@ func (InferredSecretMetadataProvider) SecretMetadata(
 	_ ClusterTarget,
 	refs []SecretReference,
 ) ([]SecretMetadataRecord, error) {
-	grouped := make(map[string]*SecretMetadataRecord)
-	keys := make([]string, 0)
+	grouped := make(map[secretMetadataKey]*SecretMetadataRecord)
+	keys := make([]secretMetadataKey, 0)
 	for _, ref := range refs {
 		namespace := strings.TrimSpace(ref.Namespace)
 		name := strings.TrimSpace(ref.Name)
 		if namespace == "" || name == "" {
 			continue
 		}
-		key := namespacedName(namespace, name)
+		key := secretMetadataKey{namespace: namespace, name: name}
 		record, ok := grouped[key]
 		if !ok {
 			record = &SecretMetadataRecord{
@@ -101,7 +106,12 @@ func (InferredSecretMetadataProvider) SecretMetadata(
 		}
 		record.ReferencedByObjectIDs = append(record.ReferencedByObjectIDs, ref.ReferencedByObjectID)
 	}
-	sort.Strings(keys)
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].namespace != keys[j].namespace {
+			return keys[i].namespace < keys[j].namespace
+		}
+		return keys[i].name < keys[j].name
+	})
 	records := make([]SecretMetadataRecord, 0, len(keys))
 	for _, key := range keys {
 		record := grouped[key]
@@ -220,12 +230,12 @@ func (b *generationBuilder) emitSecretMetadata(ctx context.Context) error {
 // remaining fields; between records of equal rank the first one wins.
 // Records keep their first-seen order; emission sorts by object_id after.
 func mergeSecretMetadataRecords(records []SecretMetadataRecord) []SecretMetadataRecord {
-	index := make(map[string]int, len(records))
+	index := make(map[secretMetadataKey]int, len(records))
 	merged := make([]SecretMetadataRecord, 0, len(records))
 	for _, record := range records {
 		record.Namespace = strings.TrimSpace(record.Namespace)
 		record.Name = strings.TrimSpace(record.Name)
-		key := namespacedName(record.Namespace, record.Name)
+		key := secretMetadataKey{namespace: record.Namespace, name: record.Name}
 		at, seen := index[key]
 		if !seen {
 			index[key] = len(merged)

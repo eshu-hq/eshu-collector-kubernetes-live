@@ -202,6 +202,31 @@ func TestNewSecretMetadataEnvelopeRejectsInvalidRecords(t *testing.T) {
 	}
 }
 
+// TestSecretMetadataKeysNeverCollideOnSlash proves (namespace, name) pairs
+// whose "namespace/name" joins are equal stay distinct Secrets in both the
+// inferred provider and the provider-record merge.
+func TestSecretMetadataKeysNeverCollideOnSlash(t *testing.T) {
+	t.Parallel()
+
+	records, err := InferredSecretMetadataProvider{}.SecretMetadata(context.Background(), ClusterTarget{}, []SecretReference{
+		{Namespace: "a/b", Name: "c", ReferencedByObjectID: "x"},
+		{Namespace: "a", Name: "b/c", ReferencedByObjectID: "y"},
+	})
+	if err != nil {
+		t.Fatalf("SecretMetadata() error = %v", err)
+	}
+	if len(records) != 2 || records[0].Namespace != "a" || records[1].Namespace != "a/b" {
+		t.Fatalf("inferred records = %+v, want two in (namespace, name) order", records)
+	}
+	merged := mergeSecretMetadataRecords([]SecretMetadataRecord{
+		{Namespace: "a/b", Name: "c", ReferencedByObjectIDs: []string{"x"}},
+		{Namespace: "a", Name: "b/c", ReferencedByObjectIDs: []string{"y"}},
+	})
+	if len(merged) != 2 {
+		t.Fatalf("merged = %+v, want two distinct Secrets", merged)
+	}
+}
+
 func TestInferredProviderSkipsBlankReferences(t *testing.T) {
 	t.Parallel()
 

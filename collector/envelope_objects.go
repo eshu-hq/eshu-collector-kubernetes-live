@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 	sdkfactschema "github.com/eshu-hq/eshu-sdk/factschema"
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 )
@@ -340,7 +339,7 @@ func (a annotationAllowlist) filter(input map[string]string) map[string]string {
 	var out map[string]string
 	for key, value := range input {
 		key = strings.TrimSpace(key)
-		if _, ok := a[key]; !ok || sdkcollector.IsSensitiveKeyName(key) {
+		if _, ok := a[key]; !ok || isUnsafeEmittedStringMapKey(key) {
 			continue
 		}
 		if out == nil {

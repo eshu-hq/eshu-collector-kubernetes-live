@@ -76,7 +76,20 @@ func sensitiveShapedLabels() map[string]string {
 		"secrets-store.csi.k8s.io/used": "true",
 		"reconcile.external-secrets.io/created-by": "eso",
 		"example.com/token-rotation":               "weekly",
+		// The SDK allowlists these exact names only for a bool or IMDSv2
+		// mode value, so IsSensitiveKeyName reports them safe while the
+		// result validator rejects any arbitrary label string under them.
+		"env_from_secret":                     "yes",
+		"bearer_token_authentication_enabled": "yes",
+		"http_tokens":                         "sometimes",
+		"imds_http_tokens":                    "banana",
 	}
+}
+
+// valueBoundSafeKeys are the SDK redaction-safe names whose carve-out is
+// bound to a non-string or enum value; no emitted label map may carry them.
+var valueBoundSafeKeys = []string{
+	"env_from_secret", "bearer_token_authentication_enabled", "http_tokens", "imds_http_tokens",
 }
 
 // canaryPodSpec references Secrets and ConfigMaps every supported way and
@@ -101,7 +114,9 @@ func canaryPodSpec() corev1.PodSpec {
 // canaryCluster seeds one object of every listed family with the canary in
 // every value that must stay out of facts.
 func canaryCluster() []runtime.Object {
-	labels := map[string]string{"app": "web"}
+	// The selector also carries two value-bound SDK safe keys, with the same
+	// values as the Pod labels so selector matching is unchanged.
+	labels := map[string]string{"app": "web", "env_from_secret": "yes", "http_tokens": "sometimes"}
 	pod := &corev1.Pod{ObjectMeta: canaryMeta("shop", "web-1"), Spec: canaryPodSpec(), Status: corev1.PodStatus{
 		Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue, Message: canary}},
 	}}
@@ -311,6 +326,11 @@ func TestSensitiveShapedLabelsAreDroppedNotRejected(t *testing.T) {
 		for key := range labels {
 			if sdk.IsSensitiveKeyName(key) {
 				t.Errorf("%s labels carry sensitive-shaped key %q", fact.Kind, key)
+			}
+		}
+		for _, key := range valueBoundSafeKeys {
+			if _, leaked := labels[key]; leaked {
+				t.Errorf("%s labels carry value-bound SDK safe key %q", fact.Kind, key)
 			}
 		}
 		checked[fact.Kind]++

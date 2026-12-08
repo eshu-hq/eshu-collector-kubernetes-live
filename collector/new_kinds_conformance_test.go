@@ -73,6 +73,22 @@ func TestSensitiveShapedSelectorKeysDropAfterMatching(t *testing.T) {
 	client.networkPolicies.Items[0].PodSelector[sensitiveKey] = "true"
 	client.pdbs.Items[0].Selector[sensitiveKey] = "true"
 	client.nodes.Items[0].Meta.Labels["example.com/token-rotation"] = "weekly"
+	// SDK redaction-safe names whose carve-out is value-bound (bool or the
+	// IMDSv2 mode enum): IsSensitiveKeyName reports them safe, but the result
+	// validator rejects these arbitrary label strings under them.
+	valueBound := map[string]string{
+		"env_from_secret":                     "yes",
+		"bearer_token_authentication_enabled": "yes",
+		"http_tokens":                         "sometimes",
+		"imds_http_tokens":                    "banana",
+	}
+	for key, value := range valueBound {
+		client.services.Items[0].Selector[key] = value
+		client.pods.Items[0].Meta.Labels[key] = value
+		client.networkPolicies.Items[0].PodSelector[key] = value
+		client.pdbs.Items[0].Selector[key] = value
+		client.nodes.Items[0].Meta.Labels[key] = value
+	}
 	snapshot := collectCore(t, client)
 
 	if got := len(envelopesOfKind(snapshot.Envelopes, KubernetesRelationshipFactKind)); got != baseline || baseline == 0 {
@@ -87,6 +103,11 @@ func TestSensitiveShapedSelectorKeysDropAfterMatching(t *testing.T) {
 		got, _ := onlyPayload(t, snapshot.Envelopes, check.kind)[check.field].(map[string]any)
 		if _, leaked := got[sensitiveKey]; leaked || got["app"] != "web" {
 			t.Errorf("%s %s = %v, want app=web kept and %q dropped", check.kind, check.field, got, sensitiveKey)
+		}
+		for key := range valueBound {
+			if _, leaked := got[key]; leaked {
+				t.Errorf("%s %s carries value-bound SDK safe key %q", check.kind, check.field, key)
+			}
 		}
 	}
 	nodeLabels, _ := onlyPayload(t, snapshot.Envelopes, KubernetesNodeFactKind)["labels"].(map[string]any)
@@ -128,5 +149,29 @@ func TestNewObjectKindsDigestIgnoresListOrder(t *testing.T) {
 	forward.pods.Items[0].SecretRefs = []string{"db-creds", "db-creds"}
 	if a, b := collectCore(t, forward).Generation.FreshnessHint, collectCore(t, reversed).Generation.FreshnessHint; a != b {
 		t.Fatalf("list order changed the digest: %s vs %s", a, b)
+	}
+}
+
+// TestIsUnsafeEmittedStringMapKey pins the emitted-map key filter: SDK
+// sensitive-shaped names and the value-bound SDK safe names (in any case) are
+// dropped, while ordinary keys and the unbound SDK safe names are kept.
+func TestIsUnsafeEmittedStringMapKey(t *testing.T) {
+	t.Parallel()
+
+	for key, want := range map[string]bool{
+		"app":                                 false,
+		"app.kubernetes.io/name":              false,
+		"token_count":                         false,
+		"secrets-store.csi.k8s.io/used":       true,
+		"env_from_secret":                     true,
+		"ENV_FROM_SECRET":                     true,
+		"bearer_token_authentication_enabled": true,
+		"http_tokens":                         true,
+		"Http_Tokens":                         true,
+		"imds_http_tokens":                    true,
+	} {
+		if got := isUnsafeEmittedStringMapKey(key); got != want {
+			t.Errorf("isUnsafeEmittedStringMapKey(%q) = %v, want %v", key, got, want)
+		}
 	}
 }

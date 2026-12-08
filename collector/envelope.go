@@ -151,20 +151,48 @@ func NewWarningEnvelope(observation WarningObservation) (Envelope, error) {
 	)
 }
 
+// valueBoundSafeKeys lists the SDK redaction-safe key names whose carve-out
+// is bound to the value: env_from_secret and
+// bearer_token_authentication_enabled admit only a bool, and http_tokens and
+// imds_http_tokens admit only the IMDSv2 mode "required" or "optional".
+// sdkcollector.IsSensitiveKeyName reports these names safe because it has no
+// value context, but the result validator rejects an arbitrary label string
+// under any of them. These are the SDK's redactionValueBoundKeys and
+// redactionIMDSModeBoundKeys at the pinned eshu-sdk/collector version.
+var valueBoundSafeKeys = map[string]struct{}{
+	"env_from_secret":                     {},
+	"bearer_token_authentication_enabled": {},
+	"http_tokens":                         {},
+	"imds_http_tokens":                    {},
+}
+
+// isUnsafeEmittedStringMapKey reports whether key must be dropped from an
+// emitted label, selector, or annotation map: either the SDK classifies it as
+// sensitive-shaped, or it is a value-bound SDK safe key (matched
+// case-insensitively) whose string value the validator would reject.
+func isUnsafeEmittedStringMapKey(key string) bool {
+	if sdkcollector.IsSensitiveKeyName(key) {
+		return true
+	}
+	_, bound := valueBoundSafeKeys[strings.ToLower(key)]
+	return bound
+}
+
 // sortedStringMap copies a label, selector, or annotation map for emission,
-// trimming keys and dropping every key the SDK classifies as sensitive-shaped
-// (sdkcollector.IsSensitiveKeyName). Ordinary keys such as
-// secrets-store.csi.k8s.io/used or reconcile.external-secrets.io/created-by
-// trip that heuristic, and the result validator rejects such a key anywhere
-// in a payload, which would fail the whole cluster snapshot. Selector
-// matching reads the raw observation maps before encoding, so dropping a key
-// here never changes which objects a selector matched. It returns nil when no
-// safe key remains.
+// trimming keys and dropping every key isUnsafeEmittedStringMapKey reports.
+// Ordinary keys such as secrets-store.csi.k8s.io/used or
+// reconcile.external-secrets.io/created-by trip the SDK sensitive-name
+// heuristic, and a value-bound safe name such as env_from_secret is admitted
+// only for a bool or enum value; the result validator rejects either in a
+// payload, which would fail the whole cluster snapshot. Selector matching
+// reads the raw observation maps before encoding, so dropping a key here
+// never changes which objects a selector matched. It returns nil when no safe
+// key remains.
 func sortedStringMap(input map[string]string) map[string]string {
 	var output map[string]string
 	for key, value := range input {
 		key = strings.TrimSpace(key)
-		if sdkcollector.IsSensitiveKeyName(key) {
+		if isUnsafeEmittedStringMapKey(key) {
 			continue
 		}
 		if output == nil {
