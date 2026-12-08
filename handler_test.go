@@ -91,6 +91,34 @@ func (s *stubLiveClient) ListClusterRoleBindings(context.Context) (corecollector
 	return emptyList[corecollector.RBACBindingObject](), nil
 }
 
+func (s *stubLiveClient) ListNodes(context.Context) (corecollector.ListResult[corecollector.NodeObject], error) {
+	return emptyList[corecollector.NodeObject](), nil
+}
+
+func (s *stubLiveClient) ListPersistentVolumeClaims(context.Context) (corecollector.ListResult[corecollector.PersistentVolumeClaimObject], error) {
+	return emptyList[corecollector.PersistentVolumeClaimObject](), nil
+}
+
+func (s *stubLiveClient) ListPersistentVolumes(context.Context) (corecollector.ListResult[corecollector.PersistentVolumeObject], error) {
+	return emptyList[corecollector.PersistentVolumeObject](), nil
+}
+
+func (s *stubLiveClient) ListConfigMaps(context.Context) (corecollector.ListResult[corecollector.ConfigMapObject], error) {
+	return emptyList[corecollector.ConfigMapObject](), nil
+}
+
+func (s *stubLiveClient) ListNetworkPolicies(context.Context) (corecollector.ListResult[corecollector.NetworkPolicyObject], error) {
+	return emptyList[corecollector.NetworkPolicyObject](), nil
+}
+
+func (s *stubLiveClient) ListHorizontalPodAutoscalers(context.Context) (corecollector.ListResult[corecollector.HPAObject], error) {
+	return emptyList[corecollector.HPAObject](), nil
+}
+
+func (s *stubLiveClient) ListPodDisruptionBudgets(context.Context) (corecollector.ListResult[corecollector.PDBObject], error) {
+	return emptyList[corecollector.PDBObject](), nil
+}
+
 // emptyLiveClientFactory is the no-cluster backend behind the envelope
 // acceptance tests: it implements the client seam with no data.
 type emptyLiveClientFactory struct{}

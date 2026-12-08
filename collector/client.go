@@ -62,12 +62,41 @@ type WorkloadObject struct {
 	// PodPhase is the OBSERVED pod lifecycle phase. Nil for every other
 	// workload kind.
 	PodPhase *string
+	// NodeName is the node a Pod is scheduled on (pod.Spec.NodeName). Empty
+	// for every other workload kind and for an unscheduled Pod.
+	NodeName string
+	// SecretRefs are the NAMES of Secrets the pod spec references (env
+	// secretKeyRef, envFrom secretRef, secret volumes, imagePullSecrets).
+	// Names only: Secret contents are never read.
+	SecretRefs []string
+	// ConfigMapRefs are the NAMES of ConfigMaps the pod spec references (env
+	// configMapKeyRef, envFrom configMapRef, configMap volumes).
+	ConfigMapRefs []string
+	// PVCRefs are the claim names of persistentVolumeClaim volumes.
+	PVCRefs []string
+	// SecurityContext is the metadata-only pod security posture, or nil when
+	// the spec declares none.
+	SecurityContext *PodSecurityContext
+	// RestartCount is the OBSERVED sum of a Pod's regular container restart
+	// counts. Nil for every other workload kind.
+	RestartCount *int32
+	// Conditions are the OBSERVED pod conditions (type, status, reason only;
+	// the free-text message is never collected). Nil for non-Pod kinds.
+	Conditions []ConditionSummary
 }
 
 // ServiceObject is the metadata-only view of a Service.
 type ServiceObject struct {
-	Meta     ObjectMeta
-	Selector map[string]string
+	Meta         ObjectMeta
+	Selector     map[string]string
+	Type         string
+	ClusterIP    string
+	ExternalName string
+	Ports        []ServicePortSummary
+	// LoadBalancerIngresses are status.loadBalancer.ingress[] hostnames or IPs.
+	LoadBalancerIngresses []string
+	// Annotations are restricted to FilterServiceAnnotations at capture time.
+	Annotations map[string]string
 }
 
 // IngressObject is the metadata-only view of an Ingress and the service names
@@ -75,6 +104,18 @@ type ServiceObject struct {
 type IngressObject struct {
 	Meta            ObjectMeta
 	BackendServices []string
+	// IngressClass is spec.ingressClassName, else the kubernetes.io/ingress.class
+	// annotation.
+	IngressClass string
+	// Hostnames are the rule and TLS hosts.
+	Hostnames []string
+	Paths     []IngressPathSummary
+	// LoadBalancerIngresses are status.loadBalancer.ingress[] hostnames or IPs.
+	LoadBalancerIngresses []string
+	// TLSSecretNames are spec.tls[].secretName values: Secret NAMES only.
+	TLSSecretNames []string
+	// Annotations are restricted to FilterIngressAnnotations at capture time.
+	Annotations map[string]string
 }
 
 // ServiceAccountObject is the metadata-only view of one Kubernetes
@@ -162,7 +203,8 @@ type ListResult[T any] struct {
 // Client is the narrow, read-only Kubernetes API surface used by the collector.
 // It is implemented by the client-go adapter and by test fakes. Every method is
 // a read-only list; the interface intentionally exposes no create, update,
-// patch, delete, exec, attach, portforward, log, or Secret-value method.
+// patch, delete, exec, attach, portforward, log, or Secret method of any kind:
+// Secret metadata is inferred from references (see SecretMetadataProvider).
 type Client interface {
 	// PingReadOnly verifies read access without mutating the cluster.
 	PingReadOnly(context.Context) error
@@ -181,6 +223,15 @@ type Client interface {
 	ListClusterRoles(context.Context) (ListResult[RBACRoleObject], error)
 	ListRoleBindings(context.Context) (ListResult[RBACBindingObject], error)
 	ListClusterRoleBindings(context.Context) (ListResult[RBACBindingObject], error)
+	ListNodes(context.Context) (ListResult[NodeObject], error)
+	ListPersistentVolumeClaims(context.Context) (ListResult[PersistentVolumeClaimObject], error)
+	ListPersistentVolumes(context.Context) (ListResult[PersistentVolumeObject], error)
+	// ListConfigMaps returns ConfigMap metadata and data KEY names only; an
+	// implementation must never copy Data or BinaryData values.
+	ListConfigMaps(context.Context) (ListResult[ConfigMapObject], error)
+	ListNetworkPolicies(context.Context) (ListResult[NetworkPolicyObject], error)
+	ListHorizontalPodAutoscalers(context.Context) (ListResult[HPAObject], error)
+	ListPodDisruptionBudgets(context.Context) (ListResult[PDBObject], error)
 }
 
 // ClientFactory creates a read-only client for one configured cluster target.

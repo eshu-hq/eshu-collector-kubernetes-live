@@ -24,9 +24,11 @@ collector -> Eshu host process -> Eshu core.
 ## When to use it
 
 Use it when Eshu needs current evidence about one Kubernetes
-cluster: workloads and their pod shapes, namespaces, service
-accounts, RBAC roles and bindings, and cloud identity links such
-as EKS IRSA, EKS Pod Identity, and GKE Workload Identity.
+cluster: workloads and their pod shapes, namespaces, Services,
+Ingresses, nodes, storage, ConfigMap and Secret metadata, network
+policies, autoscalers, disruption budgets, service accounts, RBAC
+roles and bindings, and cloud identity links such as EKS IRSA, EKS
+Pod Identity, and GKE Workload Identity.
 
 ## When not to use it
 
@@ -66,13 +68,15 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 - [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4` and
-`github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.19`. Proof carried by the
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261208174727-6d317a841a10` and
+`github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.20`. Proof carried by the
 test suite includes full-harness conformance for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
-pack-schema conformance for all 13 emitted kinds, and synthetic-fixture
+pack-schema conformance for all 23 emitted kinds, synthetic-fixture
 conformance for `k8s_rbac_role`, `k8s_rbac_binding`, and
-`eks_pod_identity_association`. In a pod template,
+`eks_pod_identity_association`, and full-harness conformance plus a
+redaction canary for the ten object kinds added in #39
+(`TestNewObjectKindsPassConformance`, `TestRedactionCanaryNeverLeaks`). In a pod template,
 `containers.env_from_secret` is only a yes/no flag that a container
 references secret-backed environment; it never carries a value.
 

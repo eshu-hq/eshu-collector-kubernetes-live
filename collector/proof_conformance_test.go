@@ -19,8 +19,9 @@ import (
 // full-harness checks.
 
 // proofManifest declares this producer's emitted families for the
-// conformance harness: the 4 kubernetes_live kinds plus the 9 posture kinds
-// the manifest/contract/grants advertise (13 total), all reported
+// conformance harness: the 4 in-tree kubernetes_live kinds, the 9 posture
+// kinds, and the 10 #39 object kinds the manifest/contract/grants advertise
+// (23 total), all reported
 // confidence, all trusted to this producer's two collector kinds. The
 // fixture pack pins 10 of them; the remaining three (rbac_role,
 // rbac_binding, pod_identity_association) are proven by synthetic fixtures
@@ -40,6 +41,11 @@ func proofManifest() conformance.Manifest {
 		{Kind: EKSIRSAAnnotationFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
 		{Kind: EKSPodIdentityAssociationFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
 		{Kind: SecretsIAMCoverageWarningFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
+	}
+	for _, kind := range KubernetesObjectFactKinds() {
+		families = append(families, conformance.FactFamily{
+			Kind: kind, SchemaVersions: []string{KubernetesObjectSchemaVersion}, SourceConfidence: []string{"reported"},
+		})
 	}
 	return conformance.Manifest{
 		APIVersion: "eshu.dev/v1alpha1",

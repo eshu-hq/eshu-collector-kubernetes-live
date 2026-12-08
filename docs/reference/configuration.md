@@ -48,10 +48,27 @@ URIs, logs, or statuses.
 The live backend only lists objects: namespaces, pods, workloads
 (Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs,
 CronJobs), Services, Ingresses, ServiceAccounts, Roles,
-ClusterRoles, RoleBindings, and ClusterRoleBindings. This repo
-ships no RBAC manifest, so grant the collector identity only list
-access to that read-only set and stop there; it needs no write
-verbs and no access to Secret or ConfigMap contents.
+ClusterRoles, RoleBindings, ClusterRoleBindings, Nodes,
+PersistentVolumes, PersistentVolumeClaims, ConfigMaps,
+NetworkPolicies, `autoscaling/v2` HorizontalPodAutoscalers, and
+`policy/v1` PodDisruptionBudgets. This repo ships no RBAC
+manifest, so grant the collector identity only `list` on that
+read-only set and stop there; it needs no write verbs.
+
+- **Secrets: grant nothing.** The collector never calls the Secrets
+  API. `kubernetes_live.secret_metadata` facts are inferred from the
+  Secret names that pods, pod templates, and Ingress TLS blocks
+  reference (`observation_source: inferred_ref`).
+- **ConfigMaps: `list` returns the data.** Kubernetes has no
+  key-names-only list, so the API server sends ConfigMap values to
+  the collector process. The collector keeps only the key names and
+  never copies, logs, or emits a value. Leave `configmaps` out of the
+  grant if the process must not receive those bytes; the family then
+  reports a `forbidden_resource` warning.
+- A family the identity cannot list (`forbidden_resource`) or the
+  cluster does not serve (`resource_unavailable`, for example no
+  `autoscaling/v2`) marks the generation partial with a scoped
+  warning; the rest of the snapshot still commits.
 
 ## Claim budget
 

@@ -20,7 +20,8 @@ import (
 // listed metadata-only objects into Kubernetes live and Kubernetes
 // secrets/IAM source facts, marks the generation partial when any resource
 // family list was incomplete, and records owner-reference and ingress-to-service
-// relationships.
+// relationships. #39 adds the Service and Ingress object facts, the core
+// object families (core_objects.go), and a final secret-metadata pass.
 type generationBuilder struct {
 	source              *Source
 	target              ClusterTarget
@@ -53,6 +54,9 @@ type generationBuilder struct {
 	// Deployments, ReplicaSets, or other workload kinds. Each bucket retains
 	// list order so selector_match emission order stays deterministic.
 	podLabelIndex map[string][]podLabelEntry
+	// secretRefs accumulates every Secret name a workload or Ingress
+	// references, for the final secret-metadata pass (secret_metadata.go).
+	secretRefs []SecretReference
 }
 
 // serviceSelectorEntry is one Service's identity and non-empty label selector,
@@ -98,7 +102,11 @@ func (b *generationBuilder) run(ctx context.Context, client Client) error {
 	if err := b.collectIngresses(ctx, client, services); err != nil {
 		return err
 	}
-	return nil
+	if err := b.collectCoreObjects(ctx, client); err != nil {
+		return err
+	}
+	// Last: every Secret reference (workloads, Ingress TLS) is now recorded.
+	return b.emitSecretMetadata(ctx)
 }
 
 func (b *generationBuilder) collectNamespaces(ctx context.Context, client Client) error {
@@ -132,9 +140,15 @@ func (b *generationBuilder) collectServices(ctx context.Context, client Client) 
 		return nil, err
 	}
 	b.markPartial(ctx, ResourceScopeServices, result.Partial, result.Reason)
+	fc := b.factContext()
 	for _, service := range result.Items {
 		identity := b.indexObject(service.Meta)
 		b.serviceIndex[namespacedName(identity.Namespace, identity.Name)] = identity
+		envelope, err := NewServiceEnvelope(fc, service)
+		if err != nil {
+			return nil, err
+		}
+		b.append(ctx, envelope)
 		if len(service.Selector) > 0 {
 			b.serviceSelectorIndex = append(b.serviceSelectorIndex, serviceSelectorEntry{
 				identity: identity,
@@ -204,11 +218,19 @@ func (b *generationBuilder) addWorkload(ctx context.Context, workload WorkloadOb
 		ReadyReplicas:       workload.ReadyReplicas,
 		AvailableReplicas:   workload.AvailableReplicas,
 		PodPhase:            workload.PodPhase,
+		NodeName:            workload.NodeName,
+		SecretRefs:          workload.SecretRefs,
+		ConfigMapRefs:       workload.ConfigMapRefs,
+		PVCRefs:             workload.PVCRefs,
+		SecurityContext:     workload.SecurityContext,
+		RestartCount:        workload.RestartCount,
+		Conditions:          workload.Conditions,
 	})
 	if err != nil {
 		return ObjectIdentity{}, err
 	}
 	b.append(ctx, envelope)
+	b.addSecretReferences(identity, workload.SecretRefs)
 	if err := b.addWorkloadIdentityUse(ctx, identity, workload); err != nil {
 		return ObjectIdentity{}, err
 	}
@@ -255,8 +277,15 @@ func (b *generationBuilder) collectIngresses(ctx context.Context, client Client,
 		return err
 	}
 	b.markPartial(ctx, ResourceScopeIngresses, result.Partial, result.Reason)
+	fc := b.factContext()
 	for _, ingress := range result.Items {
 		identity := b.indexObject(ingress.Meta)
+		envelope, err := NewIngressEnvelope(fc, ingress)
+		if err != nil {
+			return err
+		}
+		b.append(ctx, envelope)
+		b.addSecretReferences(identity, ingress.TLSSecretNames)
 		for _, serviceName := range ingress.BackendServices {
 			key := namespacedName(identity.Namespace, serviceName)
 			serviceIdentity, ok := b.serviceIndex[key]
