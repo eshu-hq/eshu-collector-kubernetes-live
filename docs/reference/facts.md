@@ -58,10 +58,12 @@ which ones are served before listing anything:
 Each Secret an ExternalSecret or SecretProviderClass writes also
 gets a `kubernetes_live.secret_metadata` fact with
 `observation_source: inferred_ref`. Repository and destination URLs,
-and a Flux chart reference written as a URL, lose userinfo, the
-whole query string, the fragment, and path `;` parameters before
-they are emitted. A URL whose kept part still carries an `@`, or
-that cannot be parsed, is dropped. Templates, Helm values, provider
+and every Flux chart reference, lose userinfo, the whole query
+string, the fragment, and path `;` parameters before they are
+emitted. A bare chart name such as `redis` is kept as written. A
+value that carries an `@` or `%40` anywhere outside the userinfo,
+including inside the query, fragment, or a `;` parameter, or that
+cannot be parsed, is dropped. Templates, Helm values, provider
 parameters other than object names, and condition messages are
 never read.
 

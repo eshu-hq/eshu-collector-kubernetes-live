@@ -250,15 +250,45 @@ var bypassRepoURLs = []string{
 	"https://user:a/" + canaryToken + "@host/repo",
 	"https://bot:12345/" + canaryToken + "%40github.com/org/repo.git",
 	"https://github.com/org/repo.git;jsessionid=" + canaryToken,
+	"https://" + canaryToken + "?x@github.com/org/repo.git",
+	"https://" + canaryToken + "?x%40github.com/org/repo.git",
+	"https://" + canaryToken + "#x@github.com/org/repo.git",
+	"https://" + canaryToken + "#x%40github.com/org/repo.git",
+	"https://bot:12345/" + canaryToken + ";x@github.com/org/repo.git",
+	"https://bot:12345/" + canaryToken + ";x%40github.com/org/repo.git",
+	"https:/bot:" + canaryToken + "?x@github.com/org/repo.git",
+	"https:/bot:" + canaryToken + "?x%40github.com/org/repo.git",
+	canaryToken + "?x@github.com/org/repo.git",
+	canaryToken + "?x%40github.com/org/repo.git",
+	canaryToken + ";x@github.com/org/repo.git",
+	canaryToken + ";x%40github.com/org/repo.git",
+	"bot:abc/" + canaryToken + "?x@github.com:org/repo.git",
+	"bot:abc/" + canaryToken + "?x%40github.com:org/repo.git",
+	"git@bot:" + canaryToken + "/x;y@github.com:org/repo.git",
+	"git@bot:" + canaryToken + "/x;y%40github.com:org/repo.git",
+}
+
+// bypassCharts are credential-bearing Flux HelmRelease chart shapes that
+// once skipped redact.RepoURL because they carried no "://" or literal "@".
+var bypassCharts = []string{
+	canaryToken + "%40ghcr.io/org/charts/redis",
+	"https:/bot:" + canaryToken + "%40ghcr.io/org/charts/redis",
+	"ghcr.io/org/charts/redis?token=" + canaryToken,
+	"ghcr.io/org/charts/redis;jsessionid=" + canaryToken,
 }
 
 // bypassApplications returns one Argo CD Application per bypassRepoURLs
-// entry.
+// entry and one Flux HelmRelease per bypassCharts entry.
 func bypassApplications() []runtime.Object {
-	out := make([]runtime.Object, 0, len(bypassRepoURLs))
+	out := make([]runtime.Object, 0, len(bypassRepoURLs)+len(bypassCharts))
 	for i, repoURL := range bypassRepoURLs {
 		out = append(out, crd("argoproj.io/v1alpha1", "Application", "argocd", "bypass-"+strconv.Itoa(i), map[string]any{
 			"spec": map[string]any{"source": map[string]any{"repoURL": repoURL, "path": "deploy"}},
+		}))
+	}
+	for i, chart := range bypassCharts {
+		out = append(out, crd("helm.toolkit.fluxcd.io/v2", "HelmRelease", "flux-system", "bypass-chart-"+strconv.Itoa(i), map[string]any{
+			"spec": map[string]any{"chart": map[string]any{"spec": map[string]any{"chart": chart}}},
 		}))
 	}
 	return out

@@ -80,7 +80,7 @@ func TestDegradedOptionalFamiliesStillValidateOnTheWire(t *testing.T) {
 		t.Fatalf("warnings = %d / %d, want 4 scoped kubernetes_live.warning and 4 posture coverage warnings",
 			kinds[kubelive.FactKindWarning], kinds[kubelive.FactKindSecretsIAMCoverageWarning])
 	}
-	if kinds[kubelive.FactKindExternalSecret] != 2 || kinds[kubelive.FactKindGitOpsApplication] != 3 || kinds[kubelive.FactKindGatewayRoute] != 0 {
+	if kinds[kubelive.FactKindExternalSecret] != 2 || kinds[kubelive.FactKindGitOpsApplication] != 3+len(bypassCharts) || kinds[kubelive.FactKindGatewayRoute] != 0 {
 		t.Fatalf("optional facts = %v, want the undegraded families to commit", kinds)
 	}
 }

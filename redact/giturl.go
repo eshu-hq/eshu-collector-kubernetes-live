@@ -19,11 +19,14 @@ import (
 // The scp-like Git form `[user@]host:path` (`git@github.com:org/repo.git`),
 // which net/url cannot parse, is handled explicitly: the user is dropped and
 // `host:path` is kept. Any value net/url cannot take apart, or any value
-// whose kept part still carries an "@", literally or as `%40` (a scheme typo
-// such as `https:/bot:TOKEN@host`, a schemeless `TOKEN@host/repo`, or a
-// numeric "port" such as `https://bot:12345/TOKEN@host` that pushes the
-// userinfo into the path), returns "" (fail closed): nothing can prove such
-// a string credential-free.
+// that still carries an "@", literally or as `%40`, outside the userinfo
+// net/url recognises (a scheme typo such as `https:/bot:TOKEN@host`, a
+// schemeless `TOKEN@host/repo`, or a numeric "port" such as
+// `https://bot:12345/TOKEN@host` that pushes the userinfo into the path),
+// returns "" (fail closed): nothing can prove such a string credential-free.
+// The check runs before the query, fragment, and matrix parameters are cut,
+// so `https://TOKEN?x@host/repo` or `TOKEN;x@host/repo` cannot hide the "@"
+// in a part that is then thrown away.
 func RepoURL(raw string) string {
 	value := strings.TrimSpace(raw)
 	if value == "" {
@@ -39,19 +42,18 @@ func RepoURL(raw string) string {
 		return ""
 	}
 	if parsed.Scheme == "" || parsed.Host == "" {
-		if CarriesUserinfo(value) || carriesAt(stripQueryAndFragment(value)) {
+		if CarriesUserinfo(value) || carriesAt(value) {
 			return ""
 		}
 		return stripQueryAndFragment(value)
 	}
-	if strings.ContainsAny(parsed.Host, "@;") || strings.Contains(parsed.Opaque, "@") {
+	if strings.ContainsAny(parsed.Host, "@;") || carriesAt(parsed.Host) || carriesAt(parsed.Opaque) ||
+		carriesAt(parsed.Path) || carriesAt(parsed.RawPath) || carriesAt(parsed.RawQuery) ||
+		carriesAt(parsed.Fragment) || carriesAt(parsed.RawFragment) {
 		return ""
 	}
 	parsed.Path = stripQueryAndFragment(parsed.Path)
 	parsed.RawPath = stripQueryAndFragment(parsed.RawPath)
-	if strings.Contains(parsed.Path, "@") || strings.Contains(parsed.RawPath, "@") {
-		return ""
-	}
 	parsed.User = nil
 	parsed.RawQuery = ""
 	parsed.ForceQuery = false
@@ -85,7 +87,7 @@ func scpLike(value string) (host, path string, ok bool) {
 		return "", "", false
 	}
 	path = value[start+colon+1:]
-	if carriesAt(stripQueryAndFragment(path)) || hasSchemePrefix(path) {
+	if carriesAt(path) || hasSchemePrefix(path) {
 		return "", "", false
 	}
 	return host, path, true

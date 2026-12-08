@@ -79,7 +79,7 @@ func TestOptionalAllPresentCollectsEveryFamilyOnce(t *testing.T) {
 	if len(out.Gaps) != 0 {
 		t.Fatalf("gaps = %+v, want none", out.Gaps)
 	}
-	wantApps := 4 + len(bypassRepoURLs)
+	wantApps := 4 + len(bypassRepoURLs) + len(bypassCharts)
 	if len(out.ExternalSecrets) != 2 || len(out.GatewayRoutes) != 2 || len(out.GitOpsApplications) != wantApps {
 		t.Fatalf("counts = %d external secrets, %d routes, %d apps; want 2, 2, %d",
 			len(out.ExternalSecrets), len(out.GatewayRoutes), len(out.GitOpsApplications), wantApps)
@@ -209,8 +209,8 @@ func TestOptionalForbiddenIsAScopedGap(t *testing.T) {
 			}
 		}
 	}
-	if len(out.ExternalSecrets) != 2 || len(out.GitOpsApplications) != 3 {
-		t.Fatalf("external secrets %d apps %d, want 2 and 3 (applicationsets and Flux still collect)", len(out.ExternalSecrets), len(out.GitOpsApplications))
+	if wantApps := 3 + len(bypassCharts); len(out.ExternalSecrets) != 2 || len(out.GitOpsApplications) != wantApps {
+		t.Fatalf("external secrets %d apps %d, want 2 and %d (applicationsets and Flux still collect)", len(out.ExternalSecrets), len(out.GitOpsApplications), wantApps)
 	}
 }
 
@@ -235,7 +235,7 @@ func TestOptionalGroupDiscoveryFailureIsScoped(t *testing.T) {
 				t.Errorf("%s: gap %s = %q, want discovery_failed", name, scope, got[scope])
 			}
 		}
-		if len(got) != 3 || len(out.ExternalSecrets) != 2 || len(out.GitOpsApplications) != 4+len(bypassRepoURLs) {
+		if len(got) != 3 || len(out.ExternalSecrets) != 2 || len(out.GitOpsApplications) != 4+len(bypassRepoURLs)+len(bypassCharts) {
 			t.Errorf("%s: gaps %v, %d external secrets, %d apps; want only Gateway API degraded", name, got, len(out.ExternalSecrets), len(out.GitOpsApplications))
 		}
 	}
@@ -373,6 +373,19 @@ func TestOptionalCancelledContextStopsBeforeDiscovery(t *testing.T) {
 	}
 	if got := len(dynamicClient.Actions()); got != 0 {
 		t.Fatalf("dynamic actions = %d, want none after cancellation", got)
+	}
+}
+
+// TestOptionalLookupChecksContextBeforeCache proves a cancelled ctx fails a
+// lookup even when the group-version answer is already cached.
+func TestOptionalLookupChecksContextBeforeCache(t *testing.T) {
+	t.Parallel()
+
+	run := &optionalRun{cache: map[string]gvLookup{"external-secrets.io/v1": {}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := run.lookup(ctx, "external-secrets.io/v1"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("lookup(cancelled, cached) error = %v, want context.Canceled", err)
 	}
 }
 

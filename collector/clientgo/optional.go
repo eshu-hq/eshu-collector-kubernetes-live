@@ -189,14 +189,14 @@ func (r *optionalRun) resolve(ctx context.Context, family optionalFamily) (strin
 }
 
 // lookup returns the cached discovery answer for gv, asking once per run. A
-// cancelled or expired ctx returns its error before any discovery call, and
-// is never cached.
+// cancelled or expired ctx returns its error before the cache or any
+// discovery call is consulted, and is never cached.
 func (r *optionalRun) lookup(ctx context.Context, gv string) (gvLookup, error) {
-	if cached, ok := r.cache[gv]; ok {
-		return cached, nil
-	}
 	if err := ctx.Err(); err != nil {
 		return gvLookup{}, err
+	}
+	if cached, ok := r.cache[gv]; ok {
+		return cached, nil
 	}
 	var list *metav1.APIResourceList
 	var err error

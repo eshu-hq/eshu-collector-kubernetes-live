@@ -360,9 +360,10 @@ func gatewayBackendRefs(refs []GatewayBackendRefSummary) []kuberneteslivev1.Gate
 // NewGitOpsApplicationEnvelope builds the kubernetes_live.gitops_application
 // fact. RepoURL and DestinationServer pass redact.RepoURL, which strips
 // userinfo, the whole query string, the fragment, and path matrix parameters,
-// so an embedded token never reaches a fact. Chart passes it too whenever it
-// is URL-shaped (a Flux HelmRelease chart can be an `oci://` or `https://`
-// reference carrying credentials); a bare chart name is kept verbatim.
+// so an embedded token never reaches a fact. Chart passes it too, always: a
+// Flux HelmRelease chart can be an `oci://` reference, a bare registry path,
+// or an encoded `%40` userinfo shape, and a bare chart name (`redis`,
+// `./charts/redis`) comes back from RepoURL unchanged.
 func NewGitOpsApplicationEnvelope(fc ObjectFactContext, application GitOpsApplicationObject) (Envelope, error) {
 	return fc.objectEnvelope(application.Meta, KubernetesGitOpsApplicationFactKind, func(base objectBase) (map[string]any, error) {
 		return sdkfactschema.EncodeKubernetesLiveGitOpsApplication(kuberneteslivev1.GitOpsApplication{
@@ -371,7 +372,7 @@ func NewGitOpsApplicationEnvelope(fc ObjectFactContext, application GitOpsApplic
 			ControllerKind:       optionalString(application.ControllerKind),
 			RepoURL:              optionalString(redact.RepoURL(application.RepoURL)),
 			Path:                 optionalString(application.Path),
-			Chart:                optionalString(sanitizeChart(application.Chart)),
+			Chart:                optionalString(redact.RepoURL(application.Chart)),
 			TargetRevision:       optionalString(application.TargetRevision),
 			SyncedRevision:       optionalString(application.SyncedRevision),
 			SyncStatus:           optionalString(application.SyncStatus),
@@ -420,13 +421,4 @@ func copyInt32(value *int32) *int32 {
 // stringPtr returns a pointer to a copy of value, including "".
 func stringPtr(value string) *string {
 	return &value
-}
-
-// sanitizeChart passes a URL-shaped chart reference (one carrying "://" or
-// "@") through redact.RepoURL and returns a bare chart name unchanged.
-func sanitizeChart(chart string) string {
-	if strings.Contains(chart, "://") || strings.Contains(chart, "@") {
-		return redact.RepoURL(chart)
-	}
-	return chart
 }

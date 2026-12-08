@@ -93,11 +93,24 @@ func optionalResourcesFixture() OptionalResources {
 				Meta:           ObjectMeta{APIGroup: "helm.toolkit.fluxcd.io", Version: "v2", Resource: "helmreleases", Namespace: "flux-system", Name: "typo", UID: "uid-hr-typo"},
 				ControllerKind: "flux", Chart: optionalCanary + "@ghcr.io/org/charts/redis",
 			},
+			chartRelease("enc-typo", optionalCanary+"%40ghcr.io/org/charts/redis"),
+			chartRelease("enc-scheme-typo", "https:/bot:"+optionalCanary+"%40ghcr.io/org/charts/redis"),
+			chartRelease("query", "ghcr.io/org/charts/redis?token="+optionalCanary),
+			chartRelease("matrix", "ghcr.io/org/charts/redis;jsessionid="+optionalCanary),
+			chartRelease("rel-path", "./charts/redis"),
 		},
 		Probes: []OptionalResourceProbe{
 			{ResourceScope: ResourceScopeExternalSecrets, GroupVersion: "external-secrets.io/v1", Outcome: OptionalProbeServed},
 			{ResourceScope: ResourceScopeFluxHelmReleases, GroupVersion: "helm.toolkit.fluxcd.io/v2", Outcome: OptionalProbeAbsent},
 		},
+	}
+}
+
+// chartRelease returns a Flux HelmRelease named name whose chart is chart.
+func chartRelease(name, chart string) GitOpsApplicationObject {
+	return GitOpsApplicationObject{
+		Meta:           ObjectMeta{APIGroup: "helm.toolkit.fluxcd.io", Version: "v2", Resource: "helmreleases", Namespace: "flux-system", Name: name, UID: "uid-hr-" + name},
+		ControllerKind: "flux", Chart: chart,
 	}
 }
 
@@ -175,6 +188,13 @@ func TestOptionalCRDFactsCarryMappedFields(t *testing.T) {
 	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "redis"), "chart", "oci://ghcr.io/org/charts/redis")
 	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "cache"), "chart", "redis")
 	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "typo"), "chart", nil)
+	// Every chart passes redact.RepoURL, so an encoded "@" or a bare
+	// registry path carrying a query or matrix token never leaks.
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "enc-typo"), "chart", nil)
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "enc-scheme-typo"), "chart", nil)
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "query"), "chart", "ghcr.io/org/charts/redis")
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "matrix"), "chart", "ghcr.io/org/charts/redis")
+	wantField(t, payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "rel-path"), "chart", "./charts/redis")
 }
 
 // TestExternalSecretTargetsBecomeInferredSecretMetadata proves every Secret
