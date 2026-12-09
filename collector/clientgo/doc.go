@@ -28,7 +28,10 @@
 // while a transport error on discovery fails the claim so it retries. Custom
 // resources are read field by field through unstructured helpers that treat
 // a malformed field as absent; templates, Helm values, provider auth
-// parameters, and condition messages are never read.
+// parameters, and condition messages are never read. SecretStores and
+// ClusterSecretStores are listed only to resolve an ExternalSecret's
+// provider, and only the top-level key name under spec.provider is read
+// (optional_stores.go).
 //
 // The adapter is read-only and metadata-only by construction: it maps typed
 // objects into the collector's neutral metadata views, never calls the Secrets

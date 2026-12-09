@@ -36,6 +36,10 @@ import (
 //     a hard error, so the claim retries instead of committing a snapshot
 //     that silently lost every CRD.
 //
+// SecretStores and ClusterSecretStores follow the same rules but are listed
+// only when an ExternalSecret needs its provider resolved, and only their
+// top-level spec.provider key name is read (optional_stores.go).
+//
 // Like the rest of the adapter this file never calls the Secrets API.
 
 // groupVersionDiscoverer is the one discovery call the optional probe makes.
@@ -88,6 +92,9 @@ type optionalRun struct {
 	discovery groupVersionDiscoverer
 	cache     map[string]gvLookup
 	out       collector.OptionalResources
+	// pending are the ExternalSecrets awaiting store provider resolution
+	// (optional_stores.go).
+	pending []pendingProvider
 }
 
 // gvLookup is one cached discovery answer.
@@ -107,6 +114,7 @@ func (a *Adapter) ListOptionalResources(ctx context.Context) (collector.Optional
 	}
 	steps := []func(context.Context) error{
 		run.collectExternalSecrets,
+		run.resolveExternalSecretProviders,
 		run.collectSecretProviderClasses,
 		run.collectGatewayRoutes,
 		run.collectGitOpsApplications,

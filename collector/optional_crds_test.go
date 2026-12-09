@@ -350,6 +350,7 @@ func TestFreshnessHintCoversOptionalCRDKinds(t *testing.T) {
 	base := collectCore(t, coreObjectsClient()).Generation.FreshnessHint
 	for name, mutate := range map[string]func(*fakeClient){
 		"remote ref":      func(c *fakeClient) { c.optional.ExternalSecrets[0].RemoteRefs[0].Version = "AWSPREVIOUS" },
+		"store provider":  func(c *fakeClient) { c.optional.ExternalSecrets[0].Provider = "vault" },
 		"route hostname":  func(c *fakeClient) { c.optional.GatewayRoutes[0].Hostnames = []string{"other.example.test"} },
 		"synced revision": func(c *fakeClient) { c.optional.GitOpsApplications[0].SyncedRevision = "fedcba9" },
 	} {

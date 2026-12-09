@@ -37,6 +37,8 @@ const (
 // labels in types.go.
 const (
 	ResourceScopeExternalSecrets       = "externalsecrets"
+	ResourceScopeSecretStores          = "secretstores"
+	ResourceScopeClusterSecretStores   = "clustersecretstores"
 	ResourceScopeSecretProviderClasses = "secretproviderclasses"
 	ResourceScopeGateways              = "gateways"
 	ResourceScopeHTTPRoutes            = "httproutes"
@@ -61,6 +63,32 @@ const (
 	OptionalProbePartial         = "partial"
 )
 
+// ExternalSecret provider resolution outcomes
+// (eshu-hq/eshu-collector-kubernetes-live#45). The adapter counts one outcome
+// per ExternalSecret it tried to resolve from SecretStore and
+// ClusterSecretStore metadata; every outcome but resolved leaves Provider
+// empty, so downstream bridges fail closed.
+const (
+	// ProviderResolutionResolved means every store the ExternalSecret names
+	// was found and all of them name the same single provider.
+	ProviderResolutionResolved = "resolved"
+	// ProviderResolutionStoreNotFound means a named store was not listed: it
+	// does not exist, its kind is not served, or its list was forbidden or
+	// partial.
+	ProviderResolutionStoreNotFound = "store_not_found"
+	// ProviderResolutionProviderAmbiguous means a named store's spec.provider
+	// has zero or several keys, or a key that does not match the lowercase
+	// alphanumeric provider key shape (^[a-z][a-z0-9]{0,31}$).
+	ProviderResolutionProviderAmbiguous = "provider_ambiguous"
+	// ProviderResolutionMixedStores means the ExternalSecret's stores name
+	// different providers.
+	ProviderResolutionMixedStores = "mixed_stores"
+	// ProviderResolutionUnsupportedRef means a store reference cannot be
+	// resolved from store metadata: a generator source, an unknown store
+	// kind, or a store reference with no name.
+	ProviderResolutionUnsupportedRef = "unsupported_ref"
+)
+
 // OptionalResources is one snapshot's optional CRD observations.
 type OptionalResources struct {
 	ExternalSecrets    []ExternalSecretObject
@@ -72,6 +100,10 @@ type OptionalResources struct {
 	// Probes report every family's discovery outcome, absent ones included,
 	// so an operator can tell "not installed" from "forbidden".
 	Probes []OptionalResourceProbe
+	// ProviderResolutions counts ExternalSecret provider resolution outcomes
+	// (the ProviderResolution* values) for operator logs. Nil when no
+	// ExternalSecret needed one.
+	ProviderResolutions map[string]int
 }
 
 // OptionalResourceGap is one family the snapshot could not read fully.
@@ -100,9 +132,13 @@ type ExternalSecretObject struct {
 	TargetSecretName string
 	// SecretNames are every Secret NAME the binding writes; each becomes an
 	// inferred secret_metadata reference.
-	SecretNames     []string
-	StoreName       string
-	StoreKind       string
+	SecretNames []string
+	StoreName   string
+	StoreKind   string
+	// Provider is the backing provider name. A SecretProviderClass carries
+	// its own spec.provider; an ExternalSecret's is resolved from the single
+	// top-level spec.provider key of the SecretStore or ClusterSecretStore it
+	// names, and stays empty (fail closed) when that is unknown or ambiguous.
 	Provider        string
 	RemoteRefs      []ExternalSecretRemoteRefSummary
 	RefreshInterval string
@@ -178,6 +214,7 @@ func (b *generationBuilder) collectOptionalResources(ctx context.Context, client
 		return fmt.Errorf("list optional resources: %w", err)
 	}
 	b.logOptionalProbes(ctx, resources.Probes)
+	b.logProviderResolutions(ctx, resources.ProviderResolutions)
 	for _, gap := range resources.Gaps {
 		b.markPartial(ctx, gap.ResourceScope, true, gap.Reason)
 	}
@@ -226,6 +263,25 @@ func (b *generationBuilder) logOptionalProbes(ctx context.Context, probes []Opti
 			slog.String("outcome", probe.Outcome),
 		)
 	}
+}
+
+// logProviderResolutions writes one structured line with the ExternalSecret
+// provider resolution counts, so an operator can tell why external_secret
+// facts carry no provider (store not found, ambiguous, mixed, unsupported)
+// without decoding facts.
+func (b *generationBuilder) logProviderResolutions(ctx context.Context, counts map[string]int) {
+	if b.source == nil || b.source.Logger == nil || len(counts) == 0 {
+		return
+	}
+	b.source.Logger.InfoContext(ctx, "kubernetes live external secret provider resolution",
+		slog.String("phase", "discovery"),
+		slog.String("cluster_id", b.target.ClusterID),
+		slog.Int(ProviderResolutionResolved, counts[ProviderResolutionResolved]),
+		slog.Int(ProviderResolutionStoreNotFound, counts[ProviderResolutionStoreNotFound]),
+		slog.Int(ProviderResolutionProviderAmbiguous, counts[ProviderResolutionProviderAmbiguous]),
+		slog.Int(ProviderResolutionMixedStores, counts[ProviderResolutionMixedStores]),
+		slog.Int(ProviderResolutionUnsupportedRef, counts[ProviderResolutionUnsupportedRef]),
+	)
 }
 
 // NewExternalSecretEnvelope builds the kubernetes_live.external_secret fact.
