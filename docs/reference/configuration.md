@@ -52,7 +52,8 @@ ClusterRoles, RoleBindings, ClusterRoleBindings, Nodes,
 PersistentVolumes, PersistentVolumeClaims, ConfigMaps,
 NetworkPolicies, `autoscaling/v2` HorizontalPodAutoscalers, and
 `policy/v1` PodDisruptionBudgets. When the cluster serves them, it
-also lists `externalsecrets` (`external-secrets.io`),
+also lists `externalsecrets`, `secretstores`, and the
+cluster-scoped `clustersecretstores` (`external-secrets.io`),
 `secretproviderclasses` (`secrets-store.csi.x-k8s.io`), `gateways`,
 `httproutes`, and `grpcroutes` (`gateway.networking.k8s.io`),
 `applications` and `applicationsets` (`argoproj.io`),
@@ -76,6 +77,16 @@ read-only set and stop there; it needs no write verbs.
   cluster does not serve (`resource_unavailable`, for example no
   `autoscaling/v2`) marks the generation partial with a scoped
   warning; the rest of the snapshot still commits.
+- **SecretStores and ClusterSecretStores: `list` returns the whole
+  spec.** The collector lists them only when an ExternalSecret needs
+  its provider, and keeps only each store's name and the single
+  top-level key under `spec.provider` (`aws`, `vault`, `gcpsm`, ...).
+  Regions, role ARNs, auth blocks, secret references, CA bundles, and
+  server URLs are never copied, logged, or emitted. A cluster that
+  runs External Secrets without this grant reports a
+  `forbidden_resource` warning for `secretstores` or
+  `clustersecretstores` and a partial generation, and its
+  `kubernetes_live.external_secret` facts carry no `provider`.
 - An optional CRD family the cluster does not serve at any supported
   version is skipped silently: no warning and no partial generation.
   A forbidden discovery lookup or list is a `forbidden_resource`

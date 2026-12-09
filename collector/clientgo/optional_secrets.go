@@ -21,12 +21,15 @@ import (
 // properties, versions, Secret data key NAMES, store names, and target
 // Secret NAMES. spec.target.template, dataFrom.find patterns, and every
 // SecretProviderClass parameter other than the object lists are never read.
+// An ExternalSecret's provider is resolved afterwards from the stores it
+// names (optional_stores.go).
 
 func (r *optionalRun) collectExternalSecrets(ctx context.Context) error {
 	family := familyExternalSecrets
 	return r.list(ctx, family, func(version string, item *unstructured.Unstructured) {
 		meta := unstructuredMeta(family.group, version, family.resource, item)
 		r.out.ExternalSecrets = append(r.out.ExternalSecrets, externalSecretObject(meta, item.Object))
+		r.queueProviderResolution(len(r.out.ExternalSecrets)-1, meta.Namespace, item.Object)
 	})
 }
 

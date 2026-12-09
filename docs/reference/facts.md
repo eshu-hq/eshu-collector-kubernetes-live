@@ -55,6 +55,18 @@ which ones are served before listing anything:
   collected twice. The object ID includes the version, so an upgrade
   from `v1beta1` to `v1` gives the same object a new ID.
 
+An ExternalSecret does not name its provider, so the collector
+reads it from the SecretStore or ClusterSecretStore its
+`secretStoreRef` names (an omitted kind means `SecretStore`, looked
+up in the ExternalSecret's own namespace). Only the single top-level
+key under the store's `spec.provider` is read, lowercased: `aws`,
+`vault`, `gcpsm`, `azurekv`, and so on. `provider` is left out when
+the store is missing, unserved, or forbidden, when `spec.provider`
+has zero or several keys, when the ExternalSecret's per-entry
+`sourceRef` stores name different providers, or when a reference
+names a generator or an unknown store kind. Stores are listed only when an ExternalSecret
+needs one, and emit no fact of their own.
+
 Each Secret an ExternalSecret or SecretProviderClass writes also
 gets a `kubernetes_live.secret_metadata` fact with
 `observation_source: inferred_ref`. Repository and destination URLs,
@@ -65,7 +77,8 @@ value that carries an `@` or `%40` anywhere outside the userinfo,
 including inside the query, fragment, or a `;` parameter, or that
 cannot be parsed, is dropped. Templates, Helm values, provider
 parameters other than object names, and condition messages are
-never read.
+never read. Neither is anything under a store's `spec.provider`
+beyond its key name.
 
 A route's TLS Secret names come from the listeners of its parent
 Gateways: only the named listener's when the parent reference sets
