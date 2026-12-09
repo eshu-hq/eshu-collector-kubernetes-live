@@ -203,8 +203,9 @@ func resolveProvider(pending pendingProvider, providers map[storeKey]string) (st
 
 // secretStoreProvider returns the single top-level key of a store's
 // spec.provider, lowercased, or "" when there are zero or several keys or the
-// key is not a provider name. It iterates key names only and never reads a
-// value under spec.provider.
+// key does not match the lowercase alphanumeric provider key shape
+// (^[a-z][a-z0-9]{0,31}$). It iterates key names only and never reads a value
+// under spec.provider.
 func secretStoreProvider(obj map[string]any) string {
 	provider := nestedMap(obj, "spec", "provider")
 	if len(provider) != 1 {

@@ -77,7 +77,8 @@ const (
 	// partial.
 	ProviderResolutionStoreNotFound = "store_not_found"
 	// ProviderResolutionProviderAmbiguous means a named store's spec.provider
-	// has zero or several keys, or a key that is not a provider name.
+	// has zero or several keys, or a key that does not match the lowercase
+	// alphanumeric provider key shape (^[a-z][a-z0-9]{0,31}$).
 	ProviderResolutionProviderAmbiguous = "provider_ambiguous"
 	// ProviderResolutionMixedStores means the ExternalSecret's stores name
 	// different providers.
