@@ -99,6 +99,7 @@ func optionalResourcesFixture() OptionalResources {
 			chartRelease("matrix", "ghcr.io/org/charts/redis;jsessionid="+optionalCanary),
 			chartRelease("rel-path", "./charts/redis"),
 		},
+		PlatformResources: platformResourcesFixture(),
 		Probes: []OptionalResourceProbe{
 			{ResourceScope: ResourceScopeExternalSecrets, GroupVersion: "external-secrets.io/v1", Outcome: OptionalProbeServed},
 			{ResourceScope: ResourceScopeFluxHelmReleases, GroupVersion: "helm.toolkit.fluxcd.io/v2", Outcome: OptionalProbeAbsent},

@@ -24,6 +24,10 @@ unknown top-level key fails closed without naming the key.
 | `config.aws.assume_role.role_arn` | Required with `assume_role` | None | IAM role ARN (`arn:aws:iam::...` or `arn:aws-us-gov:iam::...`) assumed before describing the cluster |
 | `config.aws.assume_role.external_id` | Required with `assume_role` | None | External ID passed to `sts:AssumeRole`; never echoed in errors, logs, or facts |
 | `config.eks.cluster_name` | Required with `config.aws` | None | Amazon EKS cluster name passed to `eks:DescribeCluster` and bound to presigned STS bearer tokens |
+| `config.platform_resources.argocd` | No | `true` | Set `false` to skip Argo CD AppProjects: no discovery, list, or fact |
+| `config.platform_resources.crossplane` | No | `true` | Set `false` to skip Crossplane Configurations, ProviderConfigs, Claims, and composite resources |
+| `config.platform_resources.karpenter` | No | `true` | Set `false` to skip Karpenter NodePools and EC2NodeClasses |
+| `config.platform_resources.grafana` | No | `true` | Set `false` to skip Grafana Operator dashboards and folders |
 | `config.cassette_file` | Alternative to targets | None | Recorded snapshot to replay; can't combine with live targets |
 | `config.limits.max_records_per_claim` | No | `50000` | Maximum facts in one claim |
 | `config.limits.max_payload_bytes` | No | `1048576` | Maximum bytes in one fact payload |
@@ -114,6 +118,21 @@ read-only set and stop there; it needs no write verbs.
   warning, and a failed group discovery (for example a broken
   aggregated APIService) is a `discovery_failed` warning for that
   family only.
+- **Platform controllers** (Argo CD, Crossplane, Karpenter, Grafana
+  Operator) are on by default: the collector reads what discovery
+  reports and the identity may list, and a family you switch off with
+  `platform_resources` is never probed. Grant `get` and `list` on the
+  resources you want covered: `appprojects` in `argoproj.io`;
+  `configurations` in `pkg.crossplane.io`; `providerconfigs` in each
+  provider group; `compositeresourcedefinitions` in
+  `apiextensions.crossplane.io` plus the Claim and composite
+  resources it declares; `nodepools` in `karpenter.sh`;
+  `ec2nodeclasses` in `karpenter.k8s.aws`; and `grafanadashboards` and
+  `grafanafolders` in `grafana.integreatly.org`. A resource left out
+  is a `forbidden_resource` warning for that family and a partial
+  generation; the rest of the snapshot still commits. Never grant
+  Secrets: a ProviderConfig contributes only the name of the Secret
+  it references.
 
 ## Claim budget
 

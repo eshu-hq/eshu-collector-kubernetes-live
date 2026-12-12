@@ -77,7 +77,7 @@ func DefaultFactory(getenv func(string) string, opts ...FactoryOption) collector
 		}
 		// No ping here: the source issues the single recorded PingReadOnly
 		// right after the factory returns, so readiness stays one API call.
-		return NewAdapter(clientset, WithDynamicClient(dynamicClient)), nil
+		return NewAdapter(clientset, WithDynamicClient(dynamicClient), WithDisabledPlatformFamilies(target.DisabledPlatformFamilies...)), nil
 	})
 }
 

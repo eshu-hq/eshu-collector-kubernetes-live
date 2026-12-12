@@ -118,6 +118,7 @@ func (a *Adapter) ListOptionalResources(ctx context.Context) (collector.Optional
 		run.collectSecretProviderClasses,
 		run.collectGatewayRoutes,
 		run.collectGitOpsApplications,
+		run.collectPlatformResources,
 	}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {

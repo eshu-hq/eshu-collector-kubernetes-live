@@ -4,6 +4,8 @@
 package clientgo
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -95,15 +97,17 @@ func serveGroupVersions(t *testing.T, client *fake.Clientset, served map[string]
 // allOptionalGroupVersions serves every optional family, with External
 // Secrets at both v1 and v1beta1.
 func allOptionalGroupVersions() map[string][]string {
-	return map[string][]string{
+	out := map[string][]string{
 		"external-secrets.io/v1":         {"externalsecrets", "secretstores", "clustersecretstores"},
 		"external-secrets.io/v1beta1":    {"externalsecrets"},
 		"secrets-store.csi.x-k8s.io/v1":  {"secretproviderclasses"},
 		gatewayAPIGroup + "/v1":          {"gateways", "httproutes", "grpcroutes"},
-		"argoproj.io/v1alpha1":           {"applications", "applicationsets"},
+		"argoproj.io/v1alpha1":           {"applications", "applicationsets", "appprojects"},
 		"kustomize.toolkit.fluxcd.io/v1": {"kustomizations"},
 		"helm.toolkit.fluxcd.io/v2":      {"helmreleases"},
 	}
+	maps.Copy(out, platformGroupVersions())
+	return out
 }
 
 // crd builds one unstructured custom resource seeded with canary-bearing
@@ -308,6 +312,6 @@ func bypassApplications() []runtime.Object {
 func canaryAdapter(t *testing.T, client *fake.Clientset) (*Adapter, *dynamicfake.FakeDynamicClient) {
 	t.Helper()
 	serveGroupVersions(t, client, allOptionalGroupVersions())
-	dynamicClient := newOptionalDynamic(append(canaryCRDs(), bypassApplications()...)...)
+	dynamicClient := newOptionalDynamic(slices.Concat(canaryCRDs(), bypassApplications(), platformCRDs())...)
 	return NewAdapter(client, WithDynamicClient(dynamicClient)), dynamicClient
 }

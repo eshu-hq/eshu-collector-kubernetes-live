@@ -30,7 +30,12 @@ policies, autoscalers, disruption budgets, service accounts, RBAC
 roles and bindings, and cloud identity links such as EKS IRSA, EKS
 Pod Identity, and GKE Workload Identity. When the cluster has them
 installed, it also reads External Secrets and Secrets Store CSI
-bindings, Gateway API routes, and Argo CD and Flux applications.
+bindings, Gateway API routes, Argo CD and Flux applications, and
+platform controller resources: Argo CD AppProjects, Crossplane
+Configurations, ProviderConfigs, Claims and composite resources,
+Karpenter NodePools and EC2NodeClasses, and Grafana Operator
+dashboards and folders (metadata only). Each of the four platform
+families can be switched off per target with `platform_resources`.
 
 ## When not to use it
 
@@ -70,15 +75,16 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 - [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261208174727-6d317a841a10` and
-`github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.20`. Proof carried by the
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261212183559-4e8a70ed2784` and
+`github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.23`. Proof carried by the
 test suite includes full-harness conformance for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
-pack-schema conformance for all 26 emitted kinds, synthetic-fixture
+pack-schema conformance for all 27 emitted kinds, synthetic-fixture
 conformance for `k8s_rbac_role`, `k8s_rbac_binding`, and
 `eks_pod_identity_association`, and full-harness conformance plus a
-redaction canary for the ten object kinds added in #39 and the three
-optional-CRD kinds added in #40
+redaction canary for the ten object kinds added in #39, the three
+optional-CRD kinds added in #40, and the platform resource kind added
+in #48
 (`TestNewObjectKindsPassConformance`, `TestRedactionCanaryNeverLeaks`). In a pod template,
 `containers.env_from_secret` is only a yes/no flag that a container
 references secret-backed environment; it never carries a value.

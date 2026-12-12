@@ -55,6 +55,10 @@ type targetJSON struct {
 	// EKS marks the target as an Amazon EKS cluster reached through
 	// STS-presigned bearer tokens. It requires AWS.
 	EKS *eksJSON `json:"eks"`
+
+	// PlatformResources switches the platform controller families (argocd,
+	// crossplane, karpenter, grafana) on or off. All default to on.
+	PlatformResources *platformResourcesJSON `json:"platform_resources"`
 }
 
 // awsJSON is the aws block of a target.
@@ -297,6 +301,8 @@ func mapTarget(target targetJSON) (corecollector.ClusterTarget, error) {
 		SourceURI:       strings.TrimSpace(target.SourceURI),
 		AWS:             awsTarget,
 		EKS:             eksTarget,
+
+		DisabledPlatformFamilies: target.PlatformResources.disabled(),
 	}, nil
 }
 

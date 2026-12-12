@@ -47,6 +47,21 @@
 // checked before those parts are cut. One structured log line per family
 // records its discovery outcome.
 //
+// Platform controller resources (eshu-hq/eshu-collector-kubernetes-live#48,
+// platform_resources.go) add one more kind, platform_resource, for Argo CD
+// AppProjects, Crossplane Configurations, ProviderConfigs and dynamic
+// Claims/XRs, Karpenter NodePools and EC2NodeClasses, and Grafana Operator
+// dashboards and folders. Each fact carries identity, labels, condition type,
+// status and reason, and a small typed summary; no spec blob, Secret value,
+// condition message, dashboard JSON, free-text description, or URL credential
+// is ever part of it. A ProviderConfig contributes only the NAME of its
+// credentials Secret. ResolvePlatformKind (platform_rules.go) mirrors the
+// reducer's acceptance rules, and both the adapter and the envelope builder
+// apply it, so a hostile XRD naming secrets or a built-in group never reaches
+// a list call or a fact. Each family is on by default and the operator can
+// switch one off per target (ClusterTarget.DisabledPlatformFamilies, set from
+// the platform_resources config block).
+//
 // Service and Ingress annotations pass only an exact-key allowlist
 // (FilterServiceAnnotations, FilterIngressAnnotations), never a prefix, so
 // credential-bearing controller annotations such as

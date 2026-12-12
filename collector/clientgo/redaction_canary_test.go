@@ -203,6 +203,7 @@ func TestRedactionCanaryNeverLeaks(t *testing.T) {
 		}
 	}
 	assertCanaryRouteResolved(t, result.Facts)
+	assertCanaryPlatformFacts(t, result.Facts)
 	if kinds[kubelive.FactKindSecretMetadata] != 6 {
 		t.Errorf("secret_metadata facts = %d, want 6 (db-creds, pull-secret, tls-certs, shop-tls, and the checkout-db and spc-tls external-secret targets)", kinds[kubelive.FactKindSecretMetadata])
 	}
@@ -210,7 +211,7 @@ func TestRedactionCanaryNeverLeaks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal result: %v", err)
 	}
-	for _, leak := range []string{canary, canaryToken, canaryQuery, "private_token", "secrets-store.csi.k8s.io/used", `"http_tokens"`} {
+	for _, leak := range append([]string{canary, canaryToken, canaryQuery, "private_token", "secrets-store.csi.k8s.io/used", `"http_tokens"`}, platformLeakProbes...) {
 		if strings.Contains(string(wire), leak) {
 			t.Errorf("serialized result leaks %q", leak)
 		}
