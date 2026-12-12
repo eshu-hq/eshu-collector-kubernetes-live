@@ -25,7 +25,7 @@ dashboards expecting it yet.
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.7` | `go.mod` |
 | Host protocol | `collector-sdk/v1alpha1`, `process` adapter | [manifest.yaml](../../manifest.yaml) |
 | Eshu core compatibility | `>=0.0.5 <0.2.0` | [manifest.yaml](../../manifest.yaml) |
-| Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.1.3` | [manifest.yaml](../../manifest.yaml) |
+| Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.2.0` | [manifest.yaml](../../manifest.yaml) |
 
 No `replace` directives, no core imports. Producer grants are
 issued by Eshu core, not this repo.
