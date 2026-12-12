@@ -35,6 +35,9 @@ type Adapter struct {
 	// clientset.Discovery().
 	discovery groupVersionDiscoverer
 	pageSize  int64
+	// disabledPlatform holds the platform controller families the operator
+	// switched off (WithDisabledPlatformFamilies).
+	disabledPlatform map[string]struct{}
 }
 
 // AdapterOption configures an Adapter.
@@ -44,6 +47,26 @@ type AdapterOption func(*Adapter)
 // families with. DefaultFactory always sets it.
 func WithDynamicClient(client dynamic.Interface) AdapterOption {
 	return func(a *Adapter) { a.dynamic = client }
+}
+
+// WithDisabledPlatformFamilies skips the named platform controller families
+// (collector.PlatformFamily* values): they are never probed, listed, or
+// emitted. DefaultFactory sets it from the target.
+func WithDisabledPlatformFamilies(families ...string) AdapterOption {
+	return func(a *Adapter) {
+		for _, family := range families {
+			if a.disabledPlatform == nil {
+				a.disabledPlatform = map[string]struct{}{}
+			}
+			a.disabledPlatform[family] = struct{}{}
+		}
+	}
+}
+
+// platformDisabled reports whether the operator switched family off.
+func (a *Adapter) platformDisabled(family string) bool {
+	_, off := a.disabledPlatform[family]
+	return off
 }
 
 // NewAdapter builds a read-only adapter from a typed clientset.

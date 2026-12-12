@@ -35,20 +35,22 @@ func KubernetesLiveFactKinds() []string {
 }
 
 // KubernetesObjectFactKinds lists the ten object kinds added by #39
-// (envelope_objects.go) followed by the three optional-CRD kinds added by #40
-// (KubernetesOptionalCRDFactKinds), all at KubernetesObjectSchemaVersion.
+// (envelope_objects.go) followed by the optional-CRD kinds added by #40 and
+// #48 (KubernetesOptionalCRDFactKinds), all at KubernetesObjectSchemaVersion.
 func KubernetesObjectFactKinds() []string {
 	return append(kubernetesCoreObjectFactKinds(), KubernetesOptionalCRDFactKinds()...)
 }
 
 // KubernetesOptionalCRDFactKinds lists the kinds built from optional CRDs
 // (optional_crds.go): ExternalSecret and SecretProviderClass bindings,
-// Gateway API routes, and Argo CD / Flux applications.
+// Gateway API routes, Argo CD / Flux applications, and the platform
+// controller resources of #48 (platform_resources.go).
 func KubernetesOptionalCRDFactKinds() []string {
 	return []string{
 		KubernetesExternalSecretFactKind,
 		KubernetesGatewayRouteFactKind,
 		KubernetesGitOpsApplicationFactKind,
+		KubernetesPlatformResourceFactKind,
 	}
 }
 

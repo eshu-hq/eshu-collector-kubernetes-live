@@ -85,6 +85,25 @@ config:
 # read-only Kubernetes identity (an EKS access entry bound to a read-only
 # ClusterRole that excludes Secrets). The collector never lists Secrets.
 #
+# Platform controllers are on by default. When the cluster serves Argo CD
+# AppProjects, Crossplane (Configurations, ProviderConfigs, and the Claims and
+# composite resources its XRDs declare), Karpenter (NodePools, EC2NodeClasses),
+# or Grafana Operator (dashboards, folders), the collector reads them if the
+# identity may list them; add get and list on those resources to the same
+# read-only ClusterRole. A resource left out is a forbidden_resource warning
+# for that family, not a failed claim. Only metadata is read: never a spec,
+# a Secret value, or dashboard JSON. To skip a family entirely (no discovery,
+# no list, no fact), set it to false on the target; omitted means on:
+#
+#   config:
+#     cluster_id: ops-qa-1
+#     source_uri: https://kubernetes.default.svc
+#     platform_resources:
+#       argocd: true
+#       crossplane: true
+#       karpenter: false
+#       grafana: true
+#
 # Cassette replay (alternative to the live target above; the two forms are
 # mutually exclusive). The claim replays the one recorded scope whose scope id
 # matches the claim, with no cluster backend and no credentials. Record the

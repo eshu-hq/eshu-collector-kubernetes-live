@@ -33,6 +33,17 @@
 // provider, and only the top-level key name under spec.provider is read
 // (optional_stores.go).
 //
+// Platform controller resources (#48: Argo CD AppProjects, Crossplane
+// Configurations, ProviderConfigs and XRD-declared Claims and composite
+// resources, Karpenter NodePools and EC2NodeClasses, Grafana Operator
+// dashboards and folders) use the same probe, gap, and pagination rules
+// (optional_platform.go). ProviderConfigs are looked for only in provider
+// API groups found through API group discovery, and Claims and composite
+// resources only from CompositeResourceDefinitions whose resources pass
+// collector.ResolvePlatformKind (optional_platform_crossplane.go); a refused
+// XRD is a rejected probe and is never listed. Field mappers read a short
+// fixed field list and nothing else (optional_platform_map.go).
+//
 // Amazon EKS targets authenticate without a kubeconfig (eks_auth.go,
 // eks_token.go): ambient AWS credentials (IRSA), an optional central
 // cross-account sts:AssumeRole verified against the role's account,

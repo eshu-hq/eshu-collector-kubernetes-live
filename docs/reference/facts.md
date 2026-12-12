@@ -5,10 +5,10 @@ identities those workloads use.
 
 The table below mirrors `spec.emittedFacts` in
 [manifest.yaml](../../manifest.yaml); update this table in the same
-change as the manifest. That file declares 26 fact kinds with
+change as the manifest. That file declares 27 fact kinds with
 `reported` confidence (the cluster API reported it).
 `kubernetes_live.pod_template` is at schema `1.4.0`; the other
-twenty-five are at `1.0.0`.
+twenty-six are at `1.0.0`.
 
 | Fact kind | What you get |
 |---|---|
@@ -29,6 +29,7 @@ twenty-five are at `1.0.0`.
 | `kubernetes_live.external_secret` | One ExternalSecret or SecretProviderClass: store, remote key paths, target Secret names (never values) |
 | `kubernetes_live.gateway_route` | One Gateway API HTTPRoute or GRPCRoute: hosts, paths, parent Gateways, backends |
 | `kubernetes_live.gitops_application` | One Argo CD Application or ApplicationSet, or Flux Kustomization or HelmRelease: source, revisions, sync and health |
+| `kubernetes_live.platform_resource` | One platform controller resource: an Argo CD AppProject, a Crossplane Configuration, ProviderConfig, Claim, or composite resource, a Karpenter NodePool or EC2NodeClass, or a Grafana dashboard or folder: identity, labels, condition type, status, and reason, and a small typed summary (never a spec, Secret value, or dashboard JSON) |
 | `k8s_service_account` | One service account (a workload identity) |
 | `k8s_rbac_role` | One RBAC role: a set of allowed actions |
 | `k8s_rbac_binding` | One binding of a role to identities |
@@ -41,7 +42,7 @@ twenty-five are at `1.0.0`.
 
 ## Optional CRD facts
 
-The last three `kubernetes_live.*` kinds above come from custom
+The last four `kubernetes_live.*` kinds above come from custom
 resources a cluster may not have. The collector asks API discovery
 which ones are served before listing anything:
 
@@ -85,5 +86,49 @@ Gateways: only the named listener's when the parent reference sets
 `sectionName`, otherwise every listener's. A parent reference with
 an explicit empty `group` (a GAMMA mesh `Service` parent) keeps
 `group: ""` instead of the Gateway API default.
+
+## Platform resource facts
+
+`kubernetes_live.platform_resource` covers four controller families.
+Each family is on by default and appears only when API discovery says
+the cluster serves it and the identity may list it; set
+`platform_resources.<family>: false` on a target to skip one with no
+discovery or list call; a missing CRD is skipped silently and
+a forbidden one is a scoped warning, as for the other optional kinds.
+
+| `family` | Resources read | Summary fields |
+|---|---|---|
+| `argocd` | `argoproj.io` `appprojects` | allowed source repository patterns (credentials stripped), counts of destinations, roles, and cluster resource whitelist entries |
+| `crossplane` | `pkg.crossplane.io` `configurations`; every `providerconfigs` in a provider group; every Claim and composite resource a CompositeResourceDefinition declares | package reference, the credentials Secret's **name** (never the key, namespace, or value), the bound Claim or composite resource name, and the provider config name |
+| `karpenter` | `karpenter.sh` `nodepools`; `karpenter.k8s.aws` `ec2nodeclasses` | node class reference, requirement and limit key names, consolidation policy, AMI selector alias, node role name |
+| `grafana` | `grafana.integreatly.org` `grafanadashboards`, `grafanafolders` | dashboard UID, folder reference, instance selector labels |
+
+Every fact also carries the object identity, its labels, and each
+condition's `type`, `status`, and `reason`. These are never read:
+condition messages, any `spec` beyond the fields above, Secret data,
+Argo CD role names, policies, and JWT tokens, the AppProject
+description (free text can hold a credential), node user data, and
+dashboard JSON, content, and datasource settings. Repository and
+package URLs lose userinfo, the query string, and the fragment.
+`ApplicationSet` stays a `kubernetes_live.gitops_application` fact.
+
+Crossplane ProviderConfigs are looked for only in provider API groups:
+one label before `.upbound.io` or `.crossplane.io`, optionally followed
+by `.m` (`aws.upbound.io`, `kubernetes.crossplane.io`,
+`aws.m.upbound.io`). Provider-family groups such as
+`ec2.aws.upbound.io` hold managed resources, not ProviderConfigs, so
+they are not probed. At most 32 provider groups and 100
+XRD-declared resources are read per claim; more is a
+`partial_list` warning.
+
+Claims and composite resources come only from XRDs, and each one must
+pass the same rules the reducer applies before it is listed: a custom
+API group (not a core, built-in, or other-platform group), a resource
+that is not a core or reserved Kubernetes resource (never `secrets`,
+`roles`, `configmaps`, and the like), and a PascalCase Kind of at most
+63 characters. An XRD that fails them is never listed; the collector
+logs a probe with outcome `rejected` for it. `dependsOn` package
+references are not collected: they live in package metadata, not on the
+Configuration object.
 
 New to the words *fact* and *claim*? [Concepts](../concepts/README.md) defines them in plain language.

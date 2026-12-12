@@ -98,8 +98,11 @@ func TestOptionalAllPresentCollectsEveryFamilyOnce(t *testing.T) {
 	if listed["external-secrets.io/v1/clustersecretstores"] != 1 || listed["external-secrets.io/v1/secretstores"] != 0 {
 		t.Fatalf("store lists = %v, want clustersecretstores once and secretstores never", listed)
 	}
-	if len(listed) != 10 {
-		t.Fatalf("listed %d resources (%v), want the 9 served families plus clustersecretstores", len(listed), listed)
+	// 9 optional families plus clustersecretstores, then the platform
+	// families: 6 static, 2 ProviderConfig groups, the XRD list, and the
+	// Claim and composite resource the XRD declares.
+	if len(listed) != 21 {
+		t.Fatalf("listed %d resources (%v), want the 9 served families, clustersecretstores, and 11 platform lists", len(listed), listed)
 	}
 	discoveryGets := 0
 	for _, action := range client.Actions() {
@@ -107,10 +110,18 @@ func TestOptionalAllPresentCollectsEveryFamilyOnce(t *testing.T) {
 			discoveryGets++
 		}
 	}
-	if discoveryGets != 6 {
-		t.Fatalf("discovery lookups = %d, want 6 (one per probed group-version, v1beta1 never asked)", discoveryGets)
+	// 6 optional group-versions, then 8 platform ones: pkg.crossplane.io/v1,
+	// karpenter.sh/v1, karpenter.k8s.aws/v1, grafana.integreatly.org/v1beta1,
+	// the two ProviderConfig groups, the XRD group, and the XRD's own group.
+	if discoveryGets != 14 {
+		t.Fatalf("discovery lookups = %d, want 14 (one per probed group-version, v1beta1 never asked)", discoveryGets)
 	}
 	for _, probe := range out.Probes {
+		// The fixture's hostile XRDs are rejected, never listed; every other
+		// family is served.
+		if probe.Outcome == collector.OptionalProbeRejected {
+			continue
+		}
 		if probe.Outcome != collector.OptionalProbeServed {
 			t.Errorf("probe %+v, want served", probe)
 		}
@@ -174,8 +185,8 @@ func TestOptionalAbsentClusterIsSilent(t *testing.T) {
 	if n := len(dynamicClient.Actions()); n != 0 {
 		t.Fatalf("dynamic actions = %d, want 0 on a cluster with no optional CRDs", n)
 	}
-	if len(out.Probes) != 9 {
-		t.Fatalf("probes = %d, want one per family", len(out.Probes))
+	if len(out.Probes) != 16 {
+		t.Fatalf("probes = %d, want one per family: 9 optional, 6 static platform, and the XRD family", len(out.Probes))
 	}
 	for _, probe := range out.Probes {
 		if probe.Outcome != collector.OptionalProbeAbsent {

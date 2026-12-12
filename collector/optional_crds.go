@@ -61,6 +61,10 @@ const (
 	OptionalProbeForbidden       = "forbidden"
 	OptionalProbeDiscoveryFailed = "discovery_failed"
 	OptionalProbePartial         = "partial"
+	// OptionalProbeRejected means a discovered Crossplane XRD named a
+	// resource the platform rules refuse (a built-in group, a core resource,
+	// or an invalid Kind), so it was never listed.
+	OptionalProbeRejected = "rejected"
 )
 
 // ExternalSecret provider resolution outcomes
@@ -94,6 +98,9 @@ type OptionalResources struct {
 	ExternalSecrets    []ExternalSecretObject
 	GatewayRoutes      []GatewayRouteObject
 	GitOpsApplications []GitOpsApplicationObject
+	// PlatformResources are the Argo CD, Crossplane, Karpenter, and Grafana
+	// platform custom resources (platform_resources.go).
+	PlatformResources []PlatformResourceObject
 	// Gaps are the served families that could not be read fully. Each one
 	// becomes a scoped warning and marks the generation partial.
 	Gaps []OptionalResourceGap
@@ -244,7 +251,7 @@ func (b *generationBuilder) collectOptionalResources(ctx context.Context, client
 		}
 		b.append(ctx, envelope)
 	}
-	return nil
+	return b.appendPlatformResources(ctx, fc, resources.PlatformResources)
 }
 
 // logOptionalProbes writes one structured line per optional family so an

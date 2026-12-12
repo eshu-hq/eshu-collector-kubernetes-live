@@ -71,6 +71,18 @@ func TestDefaultFactoryHonorsExplicitKubeconfig(t *testing.T) {
 	if !ok || adapter.dynamic == nil {
 		t.Fatalf("Client() = %T, want an *Adapter wired with a dynamic client for optional CRDs", client)
 	}
+	if adapter.platformDisabled(collector.PlatformFamilyArgoCD) {
+		t.Error("a target with no disabled platform families must collect them all")
+	}
+	disabled, err := DefaultFactory(goodGetenv).Client(context.Background(), collector.ClusterTarget{
+		ClusterID: "ops-qa", DisabledPlatformFamilies: []string{collector.PlatformFamilyKarpenter},
+	})
+	if err != nil {
+		t.Fatalf("Client() error = %v", err)
+	}
+	if built := disabled.(*Adapter); !built.platformDisabled(collector.PlatformFamilyKarpenter) || built.platformDisabled(collector.PlatformFamilyGrafana) {
+		t.Error("the factory must pass the target's disabled platform families to the adapter")
+	}
 }
 
 // TestRESTConfigRejectsUnusableAuth proves every auth mode fails closed with

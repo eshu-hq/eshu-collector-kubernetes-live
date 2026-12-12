@@ -119,6 +119,12 @@ spec:
         - 1.0.0
       sourceConfidence:
         - reported
+    - kind: kubernetes_live.platform_resource
+      payloadSchemaRef: kubernetes_live.platform_resource
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
     - kind: k8s_service_account
       payloadSchemaRef: k8s_service_account
       schemaVersions:

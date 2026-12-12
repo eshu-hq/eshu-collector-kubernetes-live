@@ -126,6 +126,11 @@ type ClusterTarget struct {
 	// tokens. Nil keeps the environment-resolved in_cluster or kubeconfig
 	// auth.
 	EKS *EKSTarget
+	// DisabledPlatformFamilies names the platform controller families
+	// (PlatformFamily* values) the operator switched off for this cluster.
+	// Empty, the default, collects every family the cluster serves. A
+	// disabled family is never probed, listed, or emitted.
+	DisabledPlatformFamilies []string
 }
 
 // AWSTarget is the AWS identity a target uses to reach its EKS cluster. It

@@ -78,6 +78,11 @@ const (
 	// FactKindGitOpsApplication identifies one Argo CD or Flux application
 	// fact, with credential-free repository URLs.
 	FactKindGitOpsApplication = corecollector.KubernetesGitOpsApplicationFactKind
+	// FactKindPlatformResource identifies one Argo CD, Crossplane,
+	// Karpenter, or Grafana Operator platform custom resource fact: metadata,
+	// conditions (type, status, reason), and a typed summary, never a spec
+	// blob, Secret value, or dashboard JSON.
+	FactKindPlatformResource = corecollector.KubernetesPlatformResourceFactKind
 
 	// FactKindServiceAccount identifies one Kubernetes ServiceAccount fact.
 	FactKindServiceAccount = corecollector.KubernetesServiceAccountFactKind
@@ -124,6 +129,7 @@ func FactKinds() []string {
 		FactKindExternalSecret,
 		FactKindGatewayRoute,
 		FactKindGitOpsApplication,
+		FactKindPlatformResource,
 		FactKindServiceAccount,
 		FactKindRBACRole,
 		FactKindRBACBinding,
