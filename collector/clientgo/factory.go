@@ -5,7 +5,9 @@ package clientgo
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -20,19 +22,51 @@ import (
 // serviceAccountName eshu-kubernetes-live-collector and KUBECONFIG unset.
 const kubeconfigEnv = "KUBECONFIG"
 
-// DefaultFactory builds the ClientFactory the binary wires into the Handler:
-// in-cluster service account first, an explicit KUBECONFIG where the seam
-// allows, and a bounded error when neither exists. Cluster auth resolves
-// from the process environment alone; the target carries only the durable
-// cluster identity, never credentials, and no value read here reaches a
-// fact, a log, or a status.
-func DefaultFactory(getenv func(string) string) collector.ClientFactory {
+// FactoryOption tunes DefaultFactory.
+type FactoryOption func(*factoryConfig)
+
+type factoryConfig struct {
+	logger *slog.Logger
+	eks    eksDeps
+}
+
+// WithLogger sets the logger that records EKS credential-resolution failures.
+// The default is slog.Default(). Log records carry the cluster, region, stage,
+// and error, never a token, credential, or external ID.
+func WithLogger(logger *slog.Logger) FactoryOption {
+	return func(c *factoryConfig) {
+		if logger != nil {
+			c.logger = logger
+		}
+	}
+}
+
+// withEKSDeps swaps the AWS seams; tests point them at a stub endpoint.
+func withEKSDeps(deps eksDeps) FactoryOption {
+	return func(c *factoryConfig) { c.eks = deps }
+}
+
+// DefaultFactory builds the ClientFactory the binary wires into the Handler.
+// A target with an eks block reaches its Amazon EKS cluster through ambient
+// AWS credentials, an optional central cross-account role, and presigned
+// STS bearer tokens, and never falls back to another credential source. Any
+// other target resolves from the process environment: in-cluster service
+// account first, an explicit KUBECONFIG where the seam allows, and a bounded
+// error when neither exists. The target carries only the durable cluster
+// identity and AWS identifiers, never credentials, and no value read here
+// reaches a fact, a log, or a status.
+func DefaultFactory(getenv func(string) string, opts ...FactoryOption) collector.ClientFactory {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	return collector.ClientFactoryFunc(func(_ context.Context, target collector.ClusterTarget) (collector.Client, error) {
-		auth, err := resolveAuth(getenv)
+	cfg := factoryConfig{logger: slog.Default(), eks: defaultEKSDeps()}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	return collector.ClientFactoryFunc(func(ctx context.Context, target collector.ClusterTarget) (collector.Client, error) {
+		auth, err := resolveAuth(ctx, getenv, target, cfg.eks)
 		if err != nil {
+			logEKSFailure(ctx, cfg.logger, target, err)
 			return nil, err
 		}
 		clientset, dynamicClient, err := NewClients(auth)
@@ -45,12 +79,48 @@ func DefaultFactory(getenv func(string) string) collector.ClientFactory {
 	})
 }
 
-// resolveAuth picks the auth mode from the process environment. An explicit
-// KUBECONFIG wins over ambient in-cluster files so tests and rehearsals can
-// pin the backend without touching the pod path; with KUBECONFIG unset the
-// in-cluster service account is tried, and with neither present the factory
-// fails closed with a retryable error instead of an anonymous client.
-func resolveAuth(getenv func(string) string) (AuthConfig, error) {
+// logEKSFailure records one failed EKS credential resolution with its stage so
+// an operator can tell a denied AssumeRole from a wrong account or a bad
+// cluster. The handler reports only a failure class, so this is the line that
+// names the cause. Non-EKS failures are already bounded errors and are not
+// logged here.
+func logEKSFailure(ctx context.Context, logger *slog.Logger, target collector.ClusterTarget, err error) {
+	var authErr *EKSAuthError
+	if !errors.As(err, &authErr) {
+		return
+	}
+	// ClusterTarget is exported, so a hand-built target may lack its aws
+	// block; that case is the config-stage error being logged here.
+	region := ""
+	if target.AWS != nil {
+		region = target.AWS.Region
+	}
+	logger.ErrorContext(ctx, "kubernetes live eks auth failed",
+		slog.String("phase", "discovery"),
+		slog.String("cluster_id", target.ClusterID),
+		slog.String("aws_region", region),
+		slog.String("eks_auth_stage", string(authErr.Stage)),
+		slog.String("error", authErr.Error()),
+	)
+}
+
+// resolveAuth picks the auth mode for one target. A target with an eks block
+// resolves through AWS (assume role, describe cluster, presigned tokens) and
+// fails closed rather than falling back to the environment: a missing role must
+// never silently read a different cluster. Every other target resolves from the
+// process environment: an explicit KUBECONFIG wins over ambient in-cluster
+// files so tests and rehearsals can pin the backend without touching the pod
+// path; with KUBECONFIG unset the in-cluster service account is tried, and
+// with neither present the factory fails closed with a retryable error instead
+// of an anonymous client.
+func resolveAuth(ctx context.Context, getenv func(string) string, target collector.ClusterTarget, eks eksDeps) (AuthConfig, error) {
+	if target.EKS != nil {
+		conn, err := resolveEKS(ctx, eks, target)
+		if err != nil {
+			return AuthConfig{}, err
+		}
+		return AuthConfig{Mode: AuthModeEKS, eks: conn}, nil
+	}
 	if path := strings.TrimSpace(getenv(kubeconfigEnv)); path != "" {
 		return AuthConfig{Mode: AuthModeKubeconfig, KubeconfigPath: path}, nil
 	}

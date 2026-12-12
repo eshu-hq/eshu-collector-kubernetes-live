@@ -258,3 +258,138 @@ func TestResolveTargetRejectsNonObjectTopLevelLimits(t *testing.T) {
 		t.Fatalf("rejection echoes the value: %v", err)
 	}
 }
+
+// eksTargetConfig is a valid cross-account EKS target: a central assume-role
+// into the cluster account plus the EKS cluster name.
+func eksTargetConfig() map[string]any {
+	config := validLiveTargetConfig()
+	config["provider"] = "eks"
+	config["aws"] = map[string]any{
+		"region": "us-east-1",
+		"assume_role": map[string]any{
+			"mode":        "central_assume_role",
+			"role_arn":    "arn:aws:iam::111122223333:role/eshu-aws-collector-cross-account-role",
+			"external_id": "eshu-ops-qa-collector",
+		},
+	}
+	config["eks"] = map[string]any{"cluster_name": "ops-qa"}
+	return config
+}
+
+// TestResolveTargetMapsEKSCentralAssumeRole proves the documented EKS block
+// decodes into the emission core's target with the role, external ID, region,
+// and cluster name intact.
+func TestResolveTargetMapsEKSCentralAssumeRole(t *testing.T) {
+	t.Parallel()
+
+	target, _, err := resolveTarget(eksTargetConfig(), liveScopeID(t))
+	if err != nil {
+		t.Fatalf("resolveTarget() error = %v", err)
+	}
+	if target.EKS == nil || target.EKS.ClusterName != "ops-qa" {
+		t.Fatalf("EKS = %+v, want cluster ops-qa", target.EKS)
+	}
+	if target.AWS == nil || target.AWS.Region != "us-east-1" || target.AWS.AssumeRole == nil {
+		t.Fatalf("AWS = %+v, want region and assume role", target.AWS)
+	}
+	role := target.AWS.AssumeRole
+	if role.Mode != "central_assume_role" ||
+		role.RoleARN != "arn:aws:iam::111122223333:role/eshu-aws-collector-cross-account-role" ||
+		role.ExternalID != "eshu-ops-qa-collector" {
+		t.Fatalf("AssumeRole = %+v, want the configured central role", role)
+	}
+}
+
+// TestResolveTargetAcceptsEKSWithAmbientCredentials proves an EKS target may
+// omit assume_role: the cluster then lives in the collector's own account and
+// ambient (IRSA) credentials apply.
+func TestResolveTargetAcceptsEKSWithAmbientCredentials(t *testing.T) {
+	t.Parallel()
+
+	config := eksTargetConfig()
+	config["aws"] = map[string]any{"region": "us-east-1"}
+	target, _, err := resolveTarget(config, liveScopeID(t))
+	if err != nil {
+		t.Fatalf("resolveTarget() error = %v", err)
+	}
+	if target.AWS == nil || target.AWS.AssumeRole != nil {
+		t.Fatalf("AWS = %+v, want ambient credentials without an assume role", target.AWS)
+	}
+}
+
+// TestResolveTargetKeepsNonEKSTargetsUnchanged proves a target with neither
+// aws nor eks keeps the in_cluster and kubeconfig behavior byte for byte.
+func TestResolveTargetKeepsNonEKSTargetsUnchanged(t *testing.T) {
+	t.Parallel()
+
+	target, _, err := resolveTarget(validLiveTargetConfig(), liveScopeID(t))
+	if err != nil {
+		t.Fatalf("resolveTarget() error = %v", err)
+	}
+	if target.AWS != nil || target.EKS != nil {
+		t.Fatalf("target = %+v, want no AWS or EKS block", target)
+	}
+}
+
+// TestResolveTargetEKSValidationMatrix proves the EKS and assume-role blocks
+// fail closed: every malformed variant is rejected, and no rejection echoes the
+// offending value because an operator value can be a pasted credential.
+func TestResolveTargetEKSValidationMatrix(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]func(map[string]any){
+		"eks without aws block":     func(c map[string]any) { delete(c, "aws") },
+		"eks without region":        func(c map[string]any) { c["aws"].(map[string]any)["region"] = "  " },
+		"eks blank cluster name":    func(c map[string]any) { c["eks"] = map[string]any{"cluster_name": " "} },
+		"eks missing cluster name":  func(c map[string]any) { c["eks"] = map[string]any{} },
+		"aws without eks":           func(c map[string]any) { delete(c, "eks") },
+		"static_keys mode":          func(c map[string]any) { assumeRole(c)["mode"] = "static_keys" },
+		"missing mode":              func(c map[string]any) { delete(assumeRole(c), "mode") },
+		"user ARN":                  func(c map[string]any) { assumeRole(c)["role_arn"] = "arn:aws:iam::111122223333:user/bob" },
+		"short account":             func(c map[string]any) { assumeRole(c)["role_arn"] = "arn:aws:iam::1111:role/x" },
+		"empty role name":           func(c map[string]any) { assumeRole(c)["role_arn"] = "arn:aws:iam::111122223333:role/" },
+		"blank role ARN":            func(c map[string]any) { assumeRole(c)["role_arn"] = " " },
+		"blank external id":         func(c map[string]any) { assumeRole(c)["external_id"] = "   " },
+		"missing external id":       func(c map[string]any) { delete(assumeRole(c), "external_id") },
+		"unknown assume_role field": func(c map[string]any) { assumeRole(c)["secret_access_key"] = "SECRET-VALUE" },
+		"unknown aws field":         func(c map[string]any) { c["aws"].(map[string]any)["access_key_id"] = "AKIASECRET" },
+		"unknown eks field":         func(c map[string]any) { c["eks"].(map[string]any)["token"] = "SECRET-VALUE" },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			config := eksTargetConfig()
+			mutate(config)
+			_, _, err := resolveTarget(config, liveScopeID(t))
+			if err == nil {
+				t.Fatal("resolveTarget() error = nil, want fail-closed rejection")
+			}
+			for _, leaked := range []string{"SECRET", "AKIASECRET", "static_keys", "eshu-ops-qa-collector"} {
+				if strings.Contains(err.Error(), leaked) {
+					t.Fatalf("rejection %q echoes operator value %q", err, leaked)
+				}
+			}
+		})
+	}
+	// Sanity: the unmutated base config is valid, so each failure above is
+	// caused by its own mutation.
+	if _, _, err := resolveTarget(eksTargetConfig(), liveScopeID(t)); err != nil {
+		t.Fatalf("base EKS config error = %v", err)
+	}
+}
+
+func assumeRole(config map[string]any) map[string]any {
+	return config["aws"].(map[string]any)["assume_role"].(map[string]any)
+}
+
+// TestResolveTargetAcceptsGovCloudRoleARN proves the aws-us-gov partition
+// matches the same role pattern as the AWS cloud collector.
+func TestResolveTargetAcceptsGovCloudRoleARN(t *testing.T) {
+	t.Parallel()
+
+	config := eksTargetConfig()
+	assumeRole(config)["role_arn"] = "arn:aws-us-gov:iam::111122223333:role/path/eshu-role"
+	if _, _, err := resolveTarget(config, liveScopeID(t)); err != nil {
+		t.Fatalf("resolveTarget() error = %v, want a GovCloud role accepted", err)
+	}
+}
