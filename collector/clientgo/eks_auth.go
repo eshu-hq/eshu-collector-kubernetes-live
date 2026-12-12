@@ -170,9 +170,10 @@ func resolveEKS(ctx context.Context, deps eksDeps, target collector.ClusterTarge
 // assumeEKSRole exchanges the ambient credentials for the central role. The
 // exchange is eager, so a denial fails here with the role named instead of
 // surfacing later as a generic error. The assumed account is then checked
-// against the account in the role ARN, and a mismatch is attributed to the
-// assume step. The returned config issues every call with the cached assumed
-// credentials; ambient credentials do not leave this function.
+// against the account in the role ARN, and a mismatch fails at the
+// verify_identity stage with the assumed role named. The returned config issues
+// every call with the cached assumed credentials; ambient credentials do not
+// leave this function.
 func assumeEKSRole(ctx context.Context, deps eksDeps, base aws.Config, role *collector.AWSAssumeRole) (aws.Config, EKSAuthStage, error) {
 	match := eksRolePattern.FindStringSubmatch(role.RoleARN)
 	if match == nil || strings.TrimSpace(match[3]) == "" {

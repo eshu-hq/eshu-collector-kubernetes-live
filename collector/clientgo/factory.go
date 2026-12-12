@@ -47,14 +47,16 @@ func withEKSDeps(deps eksDeps) FactoryOption {
 }
 
 // DefaultFactory builds the ClientFactory the binary wires into the Handler.
-// A target with an eks block reaches its Amazon EKS cluster through ambient
-// AWS credentials, an optional central cross-account role, and presigned
-// STS bearer tokens, and never falls back to another credential source. Any
-// other target resolves from the process environment: in-cluster service
-// account first, an explicit KUBECONFIG where the seam allows, and a bounded
+// A target with an eks or aws block reaches its Amazon EKS cluster through
+// ambient AWS credentials, an optional central cross-account role, and
+// presigned STS bearer tokens, and never falls back to another credential
+// source (a target carrying only one of the two blocks fails closed at the
+// config stage). Any other target resolves from the process environment: an
+// explicit KUBECONFIG first, then the in-cluster service account, and a bounded
 // error when neither exists. The target carries only the durable cluster
-// identity and AWS identifiers, never credentials, and no value read here
-// reaches a fact, a log, or a status.
+// identity and AWS identifiers, never credentials; failed EKS auth records a
+// structured failure log carrying cluster, region, stage, and error, while
+// tokens, credentials, and external IDs never reach a fact, a log, or a status.
 func DefaultFactory(getenv func(string) string, opts ...FactoryOption) collector.ClientFactory {
 	if getenv == nil {
 		getenv = os.Getenv
@@ -89,8 +91,8 @@ func logEKSFailure(ctx context.Context, logger *slog.Logger, target collector.Cl
 	if !errors.As(err, &authErr) {
 		return
 	}
-	// ClusterTarget is exported, so a hand-built target may lack its aws
-	// block; that case is the config-stage error being logged here.
+	// ClusterTarget is exported, so a hand-built target may lack its aws or
+	// eks block; that case is the config-stage error being logged here.
 	region := ""
 	if target.AWS != nil {
 		region = target.AWS.Region
@@ -104,17 +106,17 @@ func logEKSFailure(ctx context.Context, logger *slog.Logger, target collector.Cl
 	)
 }
 
-// resolveAuth picks the auth mode for one target. A target with an eks block
-// resolves through AWS (assume role, describe cluster, presigned tokens) and
-// fails closed rather than falling back to the environment: a missing role must
-// never silently read a different cluster. Every other target resolves from the
-// process environment: an explicit KUBECONFIG wins over ambient in-cluster
-// files so tests and rehearsals can pin the backend without touching the pod
-// path; with KUBECONFIG unset the in-cluster service account is tried, and
-// with neither present the factory fails closed with a retryable error instead
-// of an anonymous client.
+// resolveAuth picks the auth mode for one target. A target with an eks or aws
+// block resolves through AWS (assume role, describe cluster, presigned tokens)
+// and fails closed rather than falling back to the environment: a missing role
+// or half-configured target must never silently read a different cluster. Every
+// other target resolves from the process environment: an explicit KUBECONFIG
+// wins over ambient in-cluster files so tests and rehearsals can pin the
+// backend without touching the pod path; with KUBECONFIG unset the in-cluster
+// service account is tried, and with neither present the factory fails closed
+// with a retryable error instead of an anonymous client.
 func resolveAuth(ctx context.Context, getenv func(string) string, target collector.ClusterTarget, eks eksDeps) (AuthConfig, error) {
-	if target.EKS != nil {
+	if target.EKS != nil || target.AWS != nil {
 		conn, err := resolveEKS(ctx, eks, target)
 		if err != nil {
 			return AuthConfig{}, err

@@ -16,6 +16,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"time"
 
@@ -70,11 +71,20 @@ func runClaim(
 	if err != nil {
 		return err
 	}
-	// The live cluster backend resolves behind the ClientFactory seam: the
-	// in-cluster service account when the pod runs under it, an explicit
-	// KUBECONFIG for out-of-cluster collection, and a bounded retryable
+	// The live cluster backend resolves behind the ClientFactory seam: EKS
+	// targets through AWS and presigned STS tokens, all others from
+	// KUBECONFIG or the in-cluster service account, with a bounded retryable
 	// error when neither exists — never the terminal missing-backend shape.
-	handler := collector.Handler{Now: now, Log: stderr, ClientFactory: clientgo.DefaultFactory(getenv)}
+	// Wire a JSON slog logger on stderr so EKS auth failures match the
+	// handler's structured stderr lines instead of slog.Default text.
+	handler := collector.Handler{
+		Now: now,
+		Log: stderr,
+		ClientFactory: clientgo.DefaultFactory(
+			getenv,
+			clientgo.WithLogger(slog.New(slog.NewJSONHandler(stderr, nil))),
+		),
+	}
 	result, err := handler.Handle(ctx, request)
 	if err != nil {
 		return err

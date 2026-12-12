@@ -19,6 +19,11 @@ unknown top-level key fails closed without naming the key.
 | `config.environment` | No | Empty | Operator-declared environment label |
 | `config.gcp_workload_pool` | No | Empty | GKE Workload Identity pool; enables GCP binding facts |
 | `config.fencing_token` | No | Claim token wins | Ordering token so a stale run can't replace newer facts |
+| `config.aws.region` | Required with `config.eks` | None | AWS region for `eks:DescribeCluster` and STS token presigning; `aws` and `eks` must be set together |
+| `config.aws.assume_role.mode` | Required with `assume_role` | None | Cross-account role mode; only `central_assume_role` is supported (static keys are rejected) |
+| `config.aws.assume_role.role_arn` | Required with `assume_role` | None | IAM role ARN (`arn:aws:iam::...` or `arn:aws-us-gov:iam::...`) assumed before describing the cluster |
+| `config.aws.assume_role.external_id` | Required with `assume_role` | None | External ID passed to `sts:AssumeRole`; never echoed in errors, logs, or facts |
+| `config.eks.cluster_name` | Required with `config.aws` | None | Amazon EKS cluster name passed to `eks:DescribeCluster` and bound to presigned STS bearer tokens |
 | `config.cassette_file` | Alternative to targets | None | Recorded snapshot to replay; can't combine with live targets |
 | `config.limits.max_records_per_claim` | No | `50000` | Maximum facts in one claim |
 | `config.limits.max_payload_bytes` | No | `1048576` | Maximum bytes in one fact payload |
@@ -31,19 +36,35 @@ Values are clamped to ceilings in code (1,000,000 records, 16 MiB
 payload, 256 MiB result, 3,600 seconds).
 
 One correction to an older claim in these docs: config holds no
-secrets, but not every value stays out of facts. `cluster_id`
-anchors the fact scope and forms part of every fact key, and
-`source_uri` is recorded on facts after sanitization (credentials
-are stripped first). What never appears in facts, logs, or
-statuses is any credential or secret value, because config doesn't
-carry one in the first place.
+secrets, but not every value stays out of facts or logs. `cluster_id`
+anchors the fact scope and forms part of every fact key, `source_uri`
+is recorded on facts after sanitization (credentials are stripped
+first), and failed EKS auth writes a structured JSON log line to
+stderr carrying `cluster_id`, `aws_region`, `eks_auth_stage`, and the
+error. What never appears in facts, logs, or statuses is any
+credential, bearer token, or `external_id`.
 
 ## Credentials and least privilege
 
-Cluster credentials reach the process only from its environment:
-the in-cluster service account token, or the file `KUBECONFIG`
-points at. No secret travels in activation config, facts, source
-URIs, logs, or statuses.
+Targets without `aws`/`eks` blocks take cluster credentials from the
+process environment only: an explicit `KUBECONFIG` file wins,
+otherwise the in-cluster service account token. When neither exists,
+the claim fails closed with a retryable error rather than guessing.
+
+Targets with `aws` and `eks` blocks authenticate to Amazon EKS without
+a kubeconfig: the collector loads ambient AWS credentials (such as
+IRSA), optionally assumes the configured `central_assume_role` role
+and checks `sts:GetCallerIdentity` against the role's account, calls
+`eks:DescribeCluster` for the HTTPS endpoint and PEM CA, and signs
+short-lived `k8s-aws-v1` STS bearer tokens refreshed before expiry.
+`aws` and `eks` must be set together (setting only one fails closed),
+and unknown keys under either block fail closed without naming the key.
+An EKS target never falls back to `KUBECONFIG` or in-cluster
+credentials; any auth failure returns a retryable error and logs the
+failed stage as structured JSON on stderr. Grant the AWS identity
+`eks:DescribeCluster` and map it to a read-only EKS access entry or
+Kubernetes RBAC role matching the list below. No secret travels in
+activation config, facts, source URIs, logs, or statuses.
 
 The live backend only lists objects: namespaces, pods, workloads
 (Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs,
