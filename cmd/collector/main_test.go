@@ -8,7 +8,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -328,5 +330,92 @@ func TestRunClaimReportsAnUnwritableStdout(t *testing.T) {
 	err := runClaim(context.Background(), nil, strings.NewReader(opsQaRequest(t)), errWriter{}, &stderr, noBackendGetenv, time.Now)
 	if err == nil {
 		t.Fatal("runClaim(broken stdout) error = nil, want the write failure")
+	}
+}
+
+// TestRunClaimLogsEKSAuthFailureAsJSONOnStderr proves the binary wires
+// clientgo.WithLogger with a JSON handler on stderr so EKS auth failures emit
+// structured JSON matching the handler's own stderr lines instead of falling
+// back to slog.Default text output.
+func TestRunClaimLogsEKSAuthFailureAsJSONOnStderr(t *testing.T) {
+	emptyFile := filepath.Join(t.TempDir(), "empty-aws-file")
+	if err := os.WriteFile(emptyFile, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AWS_CONFIG_FILE", emptyFile)
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", emptyFile)
+	t.Setenv("AWS_PROFILE", "nonexistent-eshu-test-profile")
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+
+	const testExtID = "eshu-secret-external-id"
+	claim := liveClaim(t)
+	raw, err := json.Marshal(collector.Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           claim,
+		Contract:        collector.Contract(),
+		Config: map[string]any{
+			"cluster_id": "ops-qa-1",
+			"provider":   "eks",
+			"source_uri": "https://kubernetes.default.svc",
+			"aws": map[string]any{
+				"region": "us-east-1",
+				"assume_role": map[string]any{
+					"mode":        "central_assume_role",
+					"role_arn":    "arn:aws:iam::111122223333:role/eshu-test-role",
+					"external_id": testExtID,
+				},
+			},
+			"eks": map[string]any{
+				"cluster_name": "ops-qa",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if err := run(context.Background(), nil, strings.NewReader(string(raw)), &stdout, &stderr, getenv); err != nil {
+		t.Fatalf("run() error = %v; a failed EKS auth is a retryable result, not a process error", err)
+	}
+	var result sdk.Result
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatalf("decode result: %v", err)
+	}
+	if result.State != sdk.ResultRetryable {
+		t.Fatalf("State = %q, want retryable", result.State)
+	}
+	if len(result.Statuses) != 1 || result.Statuses[0].FailureClass != collector.FailureCollection {
+		t.Fatalf("Statuses = %+v, want one collection_failed", result.Statuses)
+	}
+	if strings.Contains(stderr.String(), testExtID) || strings.Contains(stdout.String(), testExtID) {
+		t.Fatalf("output leaked external_id: stderr=%q stdout=%q", stderr.String(), stdout.String())
+	}
+
+	lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("stderr lines = %d (%q), want 2 JSON lines (eks auth failure + claim failure)", len(lines), stderr.String())
+	}
+	var sawEKS, sawClaim bool
+	for _, line := range lines {
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("stderr line %q is not valid JSON: %v", line, err)
+		}
+		if record["msg"] == "kubernetes live eks auth failed" {
+			sawEKS = true
+			if record["phase"] != "discovery" ||
+				record["cluster_id"] != "ops-qa-1" ||
+				record["aws_region"] != "us-east-1" ||
+				record["eks_auth_stage"] != "load_config" {
+				t.Fatalf("eks auth log record = %v, want discovery/ops-qa-1/us-east-1/load_config", record)
+			}
+		}
+		if record["event"] == "kubernetes_live.claim" && record["failure_class"] == collector.FailureCollection {
+			sawClaim = true
+		}
+	}
+	if !sawEKS || !sawClaim {
+		t.Fatalf("stderr = %q, want both eks auth JSON log and claim failure JSON log", stderr.String())
 	}
 }

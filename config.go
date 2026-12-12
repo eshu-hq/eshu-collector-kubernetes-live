@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -47,7 +48,42 @@ type targetJSON struct {
 	// top-level envelope value, then the handler value, then the built-in
 	// default.
 	Limits ResourceUse `json:"limits"`
+
+	// AWS is the optional AWS identity for an EKS target: the region and an
+	// optional central cross-account role. Credentials never appear here.
+	AWS *awsJSON `json:"aws"`
+	// EKS marks the target as an Amazon EKS cluster reached through
+	// STS-presigned bearer tokens. It requires AWS.
+	EKS *eksJSON `json:"eks"`
 }
+
+// awsJSON is the aws block of a target.
+type awsJSON struct {
+	Region     string          `json:"region"`
+	AssumeRole *assumeRoleJSON `json:"assume_role"`
+}
+
+// assumeRoleJSON is the aws.assume_role block. It mirrors the AWS cloud
+// collector's central_assume_role shape so one role serves both collectors.
+type assumeRoleJSON struct {
+	Mode       string `json:"mode"`
+	RoleARN    string `json:"role_arn"`
+	ExternalID string `json:"external_id"`
+}
+
+// eksJSON is the eks block of a target.
+type eksJSON struct {
+	ClusterName string `json:"cluster_name"`
+}
+
+// centralAssumeRoleMode is the only supported assume_role mode. Static keys
+// are rejected: credentials are never inline.
+const centralAssumeRoleMode = "central_assume_role"
+
+// roleARNPattern admits only IAM role ARNs in the aws and aws-us-gov
+// partitions (the AWS cloud collector's pattern): no user, policy, or
+// malformed ARN can reach an AssumeRole call.
+var roleARNPattern = regexp.MustCompile(`^arn:(aws|aws-us-gov):iam::([0-9]{12}):role/(.+)$`)
 
 // hostKeyPrefix marks the top-level SDK request config keys the
 // component-extension host mints per claim (host_github_app_token today).
@@ -247,6 +283,10 @@ func mapTarget(target targetJSON) (corecollector.ClusterTarget, error) {
 	if strings.TrimSpace(target.SourceURI) == "" {
 		return corecollector.ClusterTarget{}, fmt.Errorf("source_uri is required")
 	}
+	awsTarget, eksTarget, err := mapEKS(target)
+	if err != nil {
+		return corecollector.ClusterTarget{}, err
+	}
 	return corecollector.ClusterTarget{
 		ClusterID:       clusterID,
 		DisplayName:     strings.TrimSpace(target.DisplayName),
@@ -255,7 +295,63 @@ func mapTarget(target targetJSON) (corecollector.ClusterTarget, error) {
 		Environment:     strings.TrimSpace(target.Environment),
 		FencingToken:    target.FencingToken,
 		SourceURI:       strings.TrimSpace(target.SourceURI),
+		AWS:             awsTarget,
+		EKS:             eksTarget,
 	}, nil
+}
+
+// mapEKS validates and maps the optional aws and eks blocks. A target with
+// neither keeps the environment-resolved in_cluster or kubeconfig auth. The
+// two blocks travel together: eks needs aws.region to sign tokens and find
+// the cluster, and aws without eks has no cluster to read. Rejections name
+// the config path, never the offending value, because an operator value can
+// be a pasted credential.
+func mapEKS(target targetJSON) (*corecollector.AWSTarget, *corecollector.EKSTarget, error) {
+	if target.AWS == nil && target.EKS == nil {
+		return nil, nil, nil
+	}
+	if target.EKS == nil {
+		return nil, nil, fmt.Errorf("aws requires an eks block")
+	}
+	clusterName := strings.TrimSpace(target.EKS.ClusterName)
+	if clusterName == "" {
+		return nil, nil, fmt.Errorf("eks.cluster_name is required")
+	}
+	if target.AWS == nil {
+		return nil, nil, fmt.Errorf("eks requires an aws block")
+	}
+	region := strings.TrimSpace(target.AWS.Region)
+	if region == "" {
+		return nil, nil, fmt.Errorf("aws.region is required for an eks target")
+	}
+	assume, err := mapAssumeRole(target.AWS.AssumeRole)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &corecollector.AWSTarget{Region: region, AssumeRole: assume},
+		&corecollector.EKSTarget{ClusterName: clusterName}, nil
+}
+
+// mapAssumeRole validates the optional central assume-role block with the AWS
+// cloud collector's rules: only central_assume_role, only an IAM role ARN
+// with a non-empty role name, and a required external ID.
+func mapAssumeRole(raw *assumeRoleJSON) (*corecollector.AWSAssumeRole, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	if raw.Mode != centralAssumeRoleMode {
+		return nil, fmt.Errorf("aws.assume_role.mode must be %s", centralAssumeRoleMode)
+	}
+	roleARN := strings.TrimSpace(raw.RoleARN)
+	match := roleARNPattern.FindStringSubmatch(roleARN)
+	if match == nil || strings.TrimSpace(match[3]) == "" {
+		return nil, fmt.Errorf("aws.assume_role.role_arn must be an IAM role ARN")
+	}
+	externalID := strings.TrimSpace(raw.ExternalID)
+	if externalID == "" {
+		return nil, fmt.Errorf("aws.assume_role.external_id is required")
+	}
+	return &corecollector.AWSAssumeRole{Mode: raw.Mode, RoleARN: roleARN, ExternalID: externalID}, nil
 }
 
 // decodeReason keeps a JSON decode failure to its reason without echoing

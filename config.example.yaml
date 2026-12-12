@@ -50,6 +50,41 @@ config:
     # min(2s, 5% of the time left) and returns retryable
     # claim_deadline_exceeded with no facts.
     claim_timeout_seconds: 300
+# Amazon EKS cross-account target (alternative to the in_cluster/KUBECONFIG
+# target above, same config shape). One collector can read EKS clusters in other
+# AWS accounts without kubeconfig files or static keys: it assumes a central
+# role in the cluster's account, reads the cluster endpoint and CA with
+# eks:DescribeCluster, then authenticates with short-lived presigned STS
+# bearer tokens (the same k8s-aws-v1 tokens `aws eks get-token` produces,
+# refreshed before they expire). The block holds identifiers only: AWS
+# credentials come from the process environment (IRSA), and no value here
+# reaches a fact, a log, or a status. An EKS target never falls back to
+# in-cluster or kubeconfig credentials; a failed assume or describe fails the
+# claim. Use one target per cluster, each with its own cluster_id.
+#
+#   config:
+#     targets:
+#       - cluster_id: ops-qa-1
+#         provider: eks
+#         environment: ops-qa
+#         source_uri: https://kubernetes.default.svc
+#         aws:
+#           region: us-east-1
+#           # Optional. Omit assume_role when the cluster is in the same
+#           # account as the collector's ambient (IRSA) credentials.
+#           assume_role:
+#             mode: central_assume_role   # the only supported mode
+#             role_arn: arn:aws:iam::111122223333:role/eshu-aws-collector-cross-account-role
+#             external_id: eshu-ops-qa-collector
+#         eks:
+#           cluster_name: ops-qa
+#     limits:
+#       claim_timeout_seconds: 300
+#
+# The role needs eks:DescribeCluster, and the cluster must map it to a
+# read-only Kubernetes identity (an EKS access entry bound to a read-only
+# ClusterRole that excludes Secrets). The collector never lists Secrets.
+#
 # Cassette replay (alternative to the live target above; the two forms are
 # mutually exclusive). The claim replays the one recorded scope whose scope id
 # matches the claim, with no cluster backend and no credentials. Record the

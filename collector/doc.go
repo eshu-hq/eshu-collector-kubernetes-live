@@ -34,13 +34,18 @@
 // CD and Flux applications). Client.ListOptionalResources reports only the
 // families the cluster serves; an absent family emits nothing, and a
 // forbidden or undiscoverable one becomes a scoped warning and a partial
-// generation (OptionalResources.Gaps). Every target Secret name joins the
-// secret-metadata pass as an inferred reference. Repository and destination
-// URLs, and every Flux chart reference, pass redact.RepoURL, which drops
-// userinfo, the query string, the fragment, and path matrix parameters, and
-// fails closed on any "@" (or `%40`) outside the userinfo, checked before
-// those parts are cut. One structured log line per
-// family records its discovery outcome.
+// generation (OptionalResources.Gaps). An ExternalSecret's provider is
+// resolved (#45) from the single top-level spec.provider key of the
+// SecretStore or ClusterSecretStore it names; nothing under that key is read,
+// and an unknown, ambiguous, or mixed store leaves the provider empty so
+// downstream bridges fail closed. OptionalResources.ProviderResolutions
+// counts the outcomes for one structured log line. Every target Secret name
+// joins the secret-metadata pass as an inferred reference. Repository and
+// destination URLs, and every Flux chart reference, pass redact.RepoURL,
+// which drops userinfo, the query string, the fragment, and path matrix
+// parameters, and fails closed on any "@" (or `%40`) outside the userinfo,
+// checked before those parts are cut. One structured log line per family
+// records its discovery outcome.
 //
 // Service and Ingress annotations pass only an exact-key allowlist
 // (FilterServiceAnnotations, FilterIngressAnnotations), never a prefix, so

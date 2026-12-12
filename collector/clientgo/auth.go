@@ -24,6 +24,11 @@ const (
 	// AuthModeKubeconfig builds the config from a kubeconfig file path and an
 	// optional context. Use this for out-of-cluster collection.
 	AuthModeKubeconfig AuthMode = "kubeconfig"
+	// AuthModeEKS reaches an Amazon EKS cluster with short-lived STS-presigned
+	// bearer tokens. It is built per target by the client factory after the
+	// cross-account role is assumed and the cluster is described; it cannot be
+	// configured by hand because the endpoint and CA come from EKS.
+	AuthModeEKS AuthMode = "eks"
 )
 
 // AuthConfig describes how to authenticate to one target cluster read-only.
@@ -38,6 +43,11 @@ type AuthConfig struct {
 	// does not overwhelm the API server. Zero leaves the client-go defaults.
 	QPS   float32
 	Burst int
+
+	// eks is the resolved EKS cluster for AuthModeEKS. It is set only by the
+	// factory, so the endpoint, CA, and token source always come from a
+	// verified DescribeCluster answer.
+	eks *eksConnection
 }
 
 // RESTConfig builds a read-only *rest.Config for the requested auth mode. The
@@ -66,6 +76,15 @@ func (a AuthConfig) RESTConfig() (*rest.Config, error) {
 		cfg, err = clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, overrides).ClientConfig()
 		if err != nil {
 			return nil, fmt.Errorf("build kubeconfig config: %w", err)
+		}
+	case AuthModeEKS:
+		if a.eks == nil {
+			return nil, fmt.Errorf("%s auth requires a resolved EKS cluster", AuthModeEKS)
+		}
+		cfg = &rest.Config{
+			Host:            a.eks.host,
+			TLSClientConfig: rest.TLSClientConfig{CAData: a.eks.caData},
+			WrapTransport:   a.eks.tokens.wrapTransport,
 		}
 	default:
 		return nil, fmt.Errorf("unsupported kubernetes auth mode %q", a.Mode)

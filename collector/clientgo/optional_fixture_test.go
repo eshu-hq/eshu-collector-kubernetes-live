@@ -30,6 +30,10 @@ const (
 var optionalGVRs = map[schema.GroupVersionResource]string{
 	{Group: "external-secrets.io", Version: "v1", Resource: "externalsecrets"}:              "ExternalSecretList",
 	{Group: "external-secrets.io", Version: "v1beta1", Resource: "externalsecrets"}:         "ExternalSecretList",
+	{Group: "external-secrets.io", Version: "v1", Resource: "secretstores"}:                 "SecretStoreList",
+	{Group: "external-secrets.io", Version: "v1beta1", Resource: "secretstores"}:            "SecretStoreList",
+	{Group: "external-secrets.io", Version: "v1", Resource: "clustersecretstores"}:          "ClusterSecretStoreList",
+	{Group: "external-secrets.io", Version: "v1beta1", Resource: "clustersecretstores"}:     "ClusterSecretStoreList",
 	{Group: "secrets-store.csi.x-k8s.io", Version: "v1", Resource: "secretproviderclasses"}: "SecretProviderClassList",
 	{Group: gatewayAPIGroup, Version: "v1", Resource: "gateways"}:                           "GatewayList",
 	{Group: gatewayAPIGroup, Version: "v1", Resource: "httproutes"}:                         "HTTPRouteList",
@@ -92,7 +96,7 @@ func serveGroupVersions(t *testing.T, client *fake.Clientset, served map[string]
 // Secrets at both v1 and v1beta1.
 func allOptionalGroupVersions() map[string][]string {
 	return map[string][]string{
-		"external-secrets.io/v1":         {"externalsecrets", "secretstores"},
+		"external-secrets.io/v1":         {"externalsecrets", "secretstores", "clustersecretstores"},
 		"external-secrets.io/v1beta1":    {"externalsecrets"},
 		"secrets-store.csi.x-k8s.io/v1":  {"secretproviderclasses"},
 		gatewayAPIGroup + "/v1":          {"gateways", "httproutes", "grpcroutes"},
@@ -152,6 +156,11 @@ func canaryCRDs() []runtime.Object {
 				},
 			},
 			"status": map[string]any{"conditions": []any{map[string]any{"type": "Ready", "status": "True", "reason": "SecretSynced", "message": canary}}},
+		}),
+		// The ClusterSecretStore checkout-db names: only the top-level
+		// provider key ("aws") may be read; every nested value is a canary.
+		crd("external-secrets.io/v1", "ClusterSecretStore", "", "aws-sm", map[string]any{
+			"spec": map[string]any{"provider": canaryAWSProvider()},
 		}),
 		crd("external-secrets.io/v1beta1", "ExternalSecret", "shop", "checkout-db", map[string]any{
 			"spec": map[string]any{"secretStoreRef": map[string]any{"name": "aws-sm"}},

@@ -119,4 +119,41 @@ type ClusterTarget struct {
 	// SourceURI is an optional non-sensitive descriptor of the source, recorded
 	// on the fact ref after sanitization.
 	SourceURI string
+	// AWS is the optional AWS identity the cluster is reached through. It is
+	// set together with EKS and nil for in_cluster and kubeconfig targets.
+	AWS *AWSTarget
+	// EKS marks an Amazon EKS cluster reached through STS-presigned bearer
+	// tokens. Nil keeps the environment-resolved in_cluster or kubeconfig
+	// auth.
+	EKS *EKSTarget
+}
+
+// AWSTarget is the AWS identity a target uses to reach its EKS cluster. It
+// carries identifiers only (region, role ARN, external ID); AWS credentials
+// are never configured here and resolve from the process environment (IRSA).
+type AWSTarget struct {
+	// Region is the AWS region of the EKS cluster and of the STS endpoint
+	// that signs its bearer tokens.
+	Region string
+	// AssumeRole is the optional central cross-account role. Nil means the
+	// ambient credentials already belong to the cluster's account.
+	AssumeRole *AWSAssumeRole
+}
+
+// AWSAssumeRole is one central cross-account role assumption. Only the
+// central_assume_role mode exists: static keys are never accepted.
+type AWSAssumeRole struct {
+	// Mode is always "central_assume_role".
+	Mode string
+	// RoleARN is the IAM role ARN in the cluster's account.
+	RoleARN string
+	// ExternalID is the confused-deputy guard sent on AssumeRole.
+	ExternalID string
+}
+
+// EKSTarget names the Amazon EKS cluster a target reads.
+type EKSTarget struct {
+	// ClusterName is the EKS cluster name passed to eks:DescribeCluster and
+	// signed into the x-k8s-aws-id header of the bearer token.
+	ClusterName string
 }

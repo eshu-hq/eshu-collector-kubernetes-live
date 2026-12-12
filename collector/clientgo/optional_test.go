@@ -93,8 +93,13 @@ func TestOptionalAllPresentCollectsEveryFamilyOnce(t *testing.T) {
 	if listed["external-secrets.io/v1beta1/externalsecrets"] != 0 || listed["external-secrets.io/v1/externalsecrets"] != 1 {
 		t.Fatalf("externalsecrets lists = %v, want v1 once and v1beta1 never", listed)
 	}
-	if len(listed) != 9 {
-		t.Fatalf("listed %d resources (%v), want the 9 served families", len(listed), listed)
+	// checkout-db names ClusterSecretStore aws-sm, so its store kind is listed
+	// once for provider resolution; no ExternalSecret names a SecretStore.
+	if listed["external-secrets.io/v1/clustersecretstores"] != 1 || listed["external-secrets.io/v1/secretstores"] != 0 {
+		t.Fatalf("store lists = %v, want clustersecretstores once and secretstores never", listed)
+	}
+	if len(listed) != 10 {
+		t.Fatalf("listed %d resources (%v), want the 9 served families plus clustersecretstores", len(listed), listed)
 	}
 	discoveryGets := 0
 	for _, action := range client.Actions() {

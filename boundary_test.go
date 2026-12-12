@@ -41,10 +41,15 @@ func TestImportBoundaryRejectsCoreAndCrossCollectorImports(t *testing.T) {
 // client-go import outside this directory is a layering violation.
 const clientgoDir = "collector/clientgo"
 
-// clientgoImportPrefixes are the Kubernetes client libraries the adapter may
-// use and nothing else may.
+// clientgoImportPrefixes are the Kubernetes client libraries and the AWS SDK
+// v2 (and its smithy transport) the adapter may use and nothing else may. The
+// AWS SDK is there for EKS auth only: assume the central role, describe the
+// cluster, and presign the bearer token behind the ClientFactory seam.
 func clientgoImportPrefixes() []string {
-	return []string{"k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go"}
+	return []string{
+		"k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go",
+		"github.com/aws/aws-sdk-go-v2", "github.com/aws/smithy-go",
+	}
 }
 
 func allowedImportPrefixes(module string) []string {

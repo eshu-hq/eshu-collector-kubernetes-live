@@ -28,7 +28,19 @@
 // while a transport error on discovery fails the claim so it retries. Custom
 // resources are read field by field through unstructured helpers that treat
 // a malformed field as absent; templates, Helm values, provider auth
-// parameters, and condition messages are never read.
+// parameters, and condition messages are never read. SecretStores and
+// ClusterSecretStores are listed only to resolve an ExternalSecret's
+// provider, and only the top-level key name under spec.provider is read
+// (optional_stores.go).
+//
+// Amazon EKS targets authenticate without a kubeconfig (eks_auth.go,
+// eks_token.go): ambient AWS credentials (IRSA), an optional central
+// cross-account sts:AssumeRole verified against the role's account,
+// eks:DescribeCluster for the endpoint and CA, and short-lived presigned STS
+// bearer tokens installed through rest.Config.WrapTransport and refreshed
+// before they expire. An EKS target never falls back to in-cluster or
+// kubeconfig credentials; each target builds its own credentials and token
+// source, so one failing cluster cannot affect another.
 //
 // The adapter is read-only and metadata-only by construction: it maps typed
 // objects into the collector's neutral metadata views, never calls the Secrets
