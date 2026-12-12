@@ -4,6 +4,7 @@
 package clientgo
 
 import (
+	"math"
 	"sort"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -51,7 +52,11 @@ func nestedCount(obj map[string]any, fields ...string) *int32 {
 	if !ok {
 		return nil
 	}
-	count := int32(len(list)) // #nosec G115 -- a Kubernetes list is far below 2^31 entries
+	n := len(list)
+	if n > math.MaxInt32 {
+		n = math.MaxInt32
+	}
+	count := int32(n)
 	return &count
 }
 
