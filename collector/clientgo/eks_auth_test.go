@@ -4,6 +4,7 @@
 package clientgo
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -353,9 +354,9 @@ func TestEKSConnectFailsClosedPerStage(t *testing.T) {
 
 func ptr(s string) *string { return &s }
 
-// TestEKSWrongAccountStopsBeforeDescribe proves the identity check re-attributes
-// a bad assumed session to the assume step: DescribeCluster never runs with
-// credentials from the wrong account.
+// TestEKSWrongAccountStopsBeforeDescribe proves the identity check fails at
+// verify_identity with the assumed role named before DescribeCluster can run
+// with credentials from the wrong account.
 func TestEKSWrongAccountStopsBeforeDescribe(t *testing.T) {
 	t.Parallel()
 
@@ -434,5 +435,43 @@ func TestEKSFactoryReportsAHandBuiltTargetWithoutAnAWSBlock(t *testing.T) {
 	var authErr *EKSAuthError
 	if !errors.As(err, &authErr) || authErr.Stage != EKSStageConfig {
 		t.Fatalf("Client() error = %v, want a config-stage EKSAuthError", err)
+	}
+}
+
+// TestEKSFactoryReportsAHandBuiltTargetWithoutAnEKSBlock proves the symmetric
+// guard for programmatic callers: a hand-built target carrying an aws block
+// without an eks block fails closed with a config-stage EKSAuthError and logs
+// the failure instead of silently falling back to KUBECONFIG or in-cluster auth.
+func TestEKSFactoryReportsAHandBuiltTargetWithoutAnEKSBlock(t *testing.T) {
+	t.Parallel()
+
+	kubeconfig := "apiVersion: v1\nkind: Config\nclusters:\n- cluster:\n    server: https://127.0.0.1:1\n  name: test\ncontexts:\n- context:\n    cluster: test\n    user: test\n  name: test\ncurrent-context: test\nusers:\n- name: test\n  user:\n    token: REDACTED\n"
+	path := filepath.Join(t.TempDir(), "kubeconfig")
+	if err := os.WriteFile(path, []byte(kubeconfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	getenv := func(key string) string {
+		if key == "KUBECONFIG" {
+			return path
+		}
+		return ""
+	}
+	var logs bytes.Buffer
+	factory := DefaultFactory(getenv, WithLogger(slog.New(slog.NewJSONHandler(&logs, nil))))
+	client, err := factory.Client(context.Background(), collector.ClusterTarget{
+		ClusterID: "c", AWS: &collector.AWSTarget{Region: "us-east-1"},
+	})
+	if client != nil {
+		t.Fatalf("Client() = %v, want nil client when aws is set without eks", client)
+	}
+	var authErr *EKSAuthError
+	if !errors.As(err, &authErr) || authErr.Stage != EKSStageConfig {
+		t.Fatalf("Client() error = %v, want a config-stage EKSAuthError", err)
+	}
+	logged := logs.String()
+	if !strings.Contains(logged, `"eks_auth_stage":"config"`) ||
+		!strings.Contains(logged, `"cluster_id":"c"`) ||
+		!strings.Contains(logged, `"aws_region":"us-east-1"`) {
+		t.Fatalf("failure log = %s, want config-stage JSON log for cluster c in us-east-1", logged)
 	}
 }
