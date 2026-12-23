@@ -76,7 +76,7 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 
 
 Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261212183559-4e8a70ed2784` and
-`github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.23`. Proof carried by the
+`github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.27`. Proof carried by the
 test suite includes full-harness conformance for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
 pack-schema conformance for all 27 emitted kinds, synthetic-fixture
