@@ -8,10 +8,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
 
 	collector "github.com/eshu-hq/eshu-collector-kubernetes-live"
 )
@@ -26,6 +28,9 @@ func writeFile(t *testing.T, path string, content string, mode os.FileMode) {
 	}
 }
 
+// TestSeedWritesBinaryAndManifestAndIsIdempotent pins the shared SDK install
+// the seed subcommand runs: both files land with their modes, stale files are
+// replaced, and a re-run converges on the same state.
 func TestSeedWritesBinaryAndManifestAndIsIdempotent(t *testing.T) {
 	t.Parallel()
 
@@ -34,14 +39,15 @@ func TestSeedWritesBinaryAndManifestAndIsIdempotent(t *testing.T) {
 	writeFile(t, executable, "binary-bytes-v1", 0o600)
 	dest := filepath.Join(dir, "nested", "component")
 	manifest := []byte("kind: ComponentPackage\n")
+	install := sdkseed.Options{Dest: dest, ExecutablePath: executable, Manifest: manifest}
 
-	digest, err := seed(dest, executable, manifest)
+	report, err := sdkseed.Install(install)
 	if err != nil {
-		t.Fatalf("seed() error = %v", err)
+		t.Fatalf("Install() error = %v", err)
 	}
 	sum := sha256.Sum256([]byte("binary-bytes-v1"))
-	if digest != hex.EncodeToString(sum[:]) {
-		t.Fatalf("digest = %s", digest)
+	if report.BinarySHA256 != hex.EncodeToString(sum[:]) || !report.BinaryChanged || !report.ManifestChanged {
+		t.Fatalf("report = %+v", report)
 	}
 	assertSeeded(t, dest, "binary-bytes-v1", string(manifest))
 
@@ -49,10 +55,14 @@ func TestSeedWritesBinaryAndManifestAndIsIdempotent(t *testing.T) {
 	writeFile(t, filepath.Join(dest, "collector"), "stale", 0o600)
 	writeFile(t, filepath.Join(dest, "manifest.yaml"), "stale", 0o600)
 	for range 2 {
-		if _, err := seed(dest, executable, manifest); err != nil {
+		if _, err := sdkseed.Install(install); err != nil {
 			t.Fatalf("re-seed error = %v", err)
 		}
 		assertSeeded(t, dest, "binary-bytes-v1", string(manifest))
+	}
+	again, err := sdkseed.Install(install)
+	if err != nil || again.BinaryChanged || again.ManifestChanged {
+		t.Fatalf("unchanged re-run report = %+v, error = %v, want both unchanged", again, err)
 	}
 	entries, err := os.ReadDir(dest)
 	if err != nil {
@@ -69,8 +79,10 @@ func assertSeeded(t *testing.T, dest string, binary string, manifest string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o750 {
-		t.Fatalf("destination mode = %v, want 0750", info.Mode().Perm())
+	// The SDK creates the directory 0755 so a runtime UID that differs from
+	// the seeder's can traverse it across a volume handoff.
+	if info.Mode().Perm() != 0o755 {
+		t.Fatalf("destination mode = %v, want 0755", info.Mode().Perm())
 	}
 	info, err = os.Stat(filepath.Join(dest, "collector"))
 	if err != nil {
@@ -102,64 +114,51 @@ func TestSeedRefusesBadInput(t *testing.T) {
 	dir := t.TempDir()
 	executable := filepath.Join(dir, "self")
 	writeFile(t, executable, "x", 0o600)
-	if _, err := seed("  ", executable, nil); err == nil {
-		t.Error("seed() with no destination error = nil")
+	if _, err := sdkseed.Install(sdkseed.Options{Dest: "  ", ExecutablePath: executable}); err == nil {
+		t.Error("Install() with no destination error = nil")
 	}
-	if _, err := seed(filepath.Join(dir, "d"), filepath.Join(dir, "missing"), nil); err == nil {
-		t.Error("seed() with a missing executable error = nil")
+	if _, err := sdkseed.Install(sdkseed.Options{Dest: filepath.Join(dir, "d"), ExecutablePath: filepath.Join(dir, "missing")}); err == nil {
+		t.Error("Install() with a missing executable error = nil")
 	}
 	blocker := filepath.Join(dir, "file")
 	writeFile(t, blocker, "x", 0o600)
-	if _, err := seed(filepath.Join(blocker, "sub"), executable, nil); err == nil {
-		t.Error("seed() under a regular file error = nil")
+	if _, err := sdkseed.Install(sdkseed.Options{Dest: filepath.Join(blocker, "sub"), ExecutablePath: executable}); err == nil {
+		t.Error("Install() under a regular file error = nil")
 	}
-}
-
-func TestWriteAtomicReportsWriteAndCreateFailures(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	if err := writeAtomic(filepath.Join(dir, "out"), 0o644, func(io.Writer) error {
-		return errors.New("boom")
-	}); err == nil {
-		t.Error("writeAtomic(write error) = nil")
-	}
-	if _, err := os.Stat(filepath.Join(dir, "out")); !os.IsNotExist(err) {
-		t.Error("failed writeAtomic left the target behind")
-	}
-	if err := writeAtomic(filepath.Join(dir, "missing", "out"), 0o644, func(w io.Writer) error {
-		return nil
-	}); err == nil {
-		t.Error("writeAtomic(missing dir) = nil")
+	if _, err := sdkseed.Install(sdkseed.Options{Dest: t.TempDir(), ExecutablePath: t.TempDir()}); err == nil {
+		t.Error("Install() with a directory as the executable error = nil")
 	}
 }
 
 func TestManifestForStampsOnlyADigestPinnedImage(t *testing.T) {
 	t.Parallel()
 
-	got, err := manifestFor(collector.ManifestYAML, goodImage)
+	got, err := sdkseed.ManifestFor(collector.ManifestYAML, goodImage)
 	if err != nil {
-		t.Fatalf("manifestFor() error = %v", err)
+		t.Fatalf("ManifestFor() error = %v", err)
 	}
 	if !bytes.Contains(got, []byte("image: "+goodImage+"\n")) {
 		t.Fatalf("stamped manifest lacks the image:\n%s", got)
 	}
-	if _, err := manifestFor(collector.ManifestYAML, "ghcr.io/eshu-hq/x:latest"); err == nil {
-		t.Error("manifestFor(tag) error = nil")
+	if _, err := sdkseed.ManifestFor(collector.ManifestYAML, "ghcr.io/eshu-hq/x:latest"); !errors.Is(err, sdkseed.ErrInvalidImageRef) {
+		t.Errorf("ManifestFor(tag) error = %v, want ErrInvalidImageRef", err)
 	}
 }
 
 // TestRunSeedRejectsBadFlags proves flag misuse exits before any file is
-// written.
+// written, and surfaces the SDK's usage sentinel.
 func TestRunSeedRejectsBadFlags(t *testing.T) {
 	t.Parallel()
 
 	var stdout bytes.Buffer
-	if err := runSeed([]string{"--bogus"}, &stdout, nil); err == nil {
-		t.Error("runSeed(--bogus) error = nil")
+	if err := runSeed([]string{"--bogus"}, &stdout, nil); !errors.Is(err, sdkseed.ErrUsage) {
+		t.Errorf("runSeed(--bogus) error = %v, want ErrUsage", err)
 	}
-	if err := runSeed([]string{"extra"}, &stdout, nil); err == nil {
-		t.Error("runSeed(positional) error = nil")
+	if err := runSeed([]string{"extra"}, &stdout, nil); !errors.Is(err, sdkseed.ErrUsage) {
+		t.Errorf("runSeed(positional) error = %v, want ErrUsage", err)
+	}
+	if err := runSeed(nil, &stdout, nil); !errors.Is(err, sdkseed.ErrUsage) {
+		t.Errorf("runSeed(no --dest) error = %v, want ErrUsage", err)
 	}
 }
 
@@ -168,14 +167,14 @@ func TestRunSeedRejectsBadFlags(t *testing.T) {
 func TestSelectImageRefPrefersTheFlagThenTheEnvironment(t *testing.T) {
 	t.Parallel()
 
-	if got := selectImageRef("flag-ref\n", func(string) string { return "env-ref" }); got != "flag-ref" {
+	if got := sdkseed.SelectImageRef("flag-ref\n", "env-ref"); got != "flag-ref" {
 		t.Fatalf("flag source = %q, want the trimmed flag", got)
 	}
-	if got := selectImageRef("\n", func(string) string { return "env-ref\n" }); got != "env-ref" {
+	if got := sdkseed.SelectImageRef("\n", "env-ref\n"); got != "env-ref" {
 		t.Fatalf("env source = %q, want the trimmed environment", got)
 	}
-	if got := selectImageRef("", nil); got != "" {
-		t.Fatalf("nil getenv = %q, want empty", got)
+	if got := sdkseed.SelectImageRef("", ""); got != "" {
+		t.Fatalf("unset sources = %q, want empty", got)
 	}
 }
 
@@ -184,17 +183,30 @@ func TestSelectImageRefPrefersTheFlagThenTheEnvironment(t *testing.T) {
 func TestManifestForRequiresExactlyOneArtifactImage(t *testing.T) {
 	t.Parallel()
 
-	if _, err := manifestFor([]byte("kind: ComponentPackage\n"), goodImage); err == nil {
-		t.Error("manifestFor(no artifact) error = nil")
+	if _, err := sdkseed.ManifestFor([]byte("kind: ComponentPackage\n"), goodImage); !errors.Is(err, sdkseed.ErrManifestImage) {
+		t.Errorf("ManifestFor(no artifact) error = %v, want ErrManifestImage", err)
+	}
+	two := []byte("a:\n  image: one\nb:\n  image: two\n")
+	if _, err := sdkseed.ManifestFor(two, goodImage); !errors.Is(err, sdkseed.ErrManifestImage) {
+		t.Errorf("ManifestFor(two artifacts) error = %v, want ErrManifestImage", err)
 	}
 }
 
-// TestCopyExecutableRefusesADirectorySource proves a non-file executable
-// surfaces as a write failure instead of an empty binary.
-func TestCopyExecutableRefusesADirectorySource(t *testing.T) {
+// TestRunSeedReportsStdoutWriteFailure proves a failing stdout surfaces as an
+// error after the install, not as a silent success, and that the error never
+// echoes the image reference.
+func TestRunSeedReportsStdoutWriteFailure(t *testing.T) {
 	t.Parallel()
 
-	if _, err := copyExecutable(t.TempDir(), filepath.Join(t.TempDir(), "out")); err == nil {
-		t.Error("copyExecutable(directory) error = nil")
+	dest := t.TempDir()
+	err := runSeed([]string{"--dest", dest, "--image-ref", goodImage}, errWriter{}, nil)
+	if err == nil {
+		t.Fatal("runSeed with a failing stdout succeeded")
+	}
+	if strings.Contains(err.Error(), goodImage) {
+		t.Fatalf("error echoes the image reference: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dest, "manifest.yaml")); statErr != nil {
+		t.Fatalf("install did not complete before the report write: %v", statErr)
 	}
 }

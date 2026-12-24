@@ -165,3 +165,24 @@ func TestParseRequestRejectsForeignCollectorKind(t *testing.T) {
 		t.Fatal("ParseRequest() error = nil, want collector-kind rejection")
 	}
 }
+
+// TestParseRequestProtocolGateUsesSharedContract pins the shared SDK protocol
+// check ParseRequest delegates to: a padded supported value passes, and an
+// unsupported one is rejected with the untrimmed value in the message.
+func TestParseRequestProtocolGateUsesSharedContract(t *testing.T) {
+	t.Parallel()
+
+	padded := encodeTestRequest(t, func(doc map[string]any) {
+		doc["protocol_version"] = " " + sdk.ProtocolVersionV1Alpha1 + " "
+	})
+	if _, err := ParseRequest(strings.NewReader(padded)); err != nil {
+		t.Fatalf("ParseRequest(padded supported protocol) error = %v, want nil", err)
+	}
+	unsupported := encodeTestRequest(t, func(doc map[string]any) {
+		doc["protocol_version"] = " collector-sdk/v9 "
+	})
+	_, err := ParseRequest(strings.NewReader(unsupported))
+	if err == nil || !strings.Contains(err.Error(), `protocol_version " collector-sdk/v9 " is unsupported`) {
+		t.Fatalf("ParseRequest(unsupported protocol) error = %v, want the untrimmed value named", err)
+	}
+}

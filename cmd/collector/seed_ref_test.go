@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
+
 	collector "github.com/eshu-hq/eshu-collector-kubernetes-live"
 )
 
@@ -61,7 +63,7 @@ func seedWith(t *testing.T, flagRef string, envRef string) (dest string, err err
 		args = append(args, "--image-ref", flagRef)
 	}
 	err = runSeed(args, &bytes.Buffer{}, func(key string) string {
-		if key == imageRefEnv {
+		if key == sdkseed.ImageRefEnv {
 			return envRef
 		}
 		return ""
