@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025-2026 eshu-hq
 
-// Package collector is the Eshu Kubernetes live collector, extracted from
-// the Eshu core repository (eshu-hq/eshu#8859).
+// Package collector is the Eshu Kubernetes live collector.
 //
 // It runs through the Eshu component-extension host with the process runner:
 // the host passes one bounded collector-sdk/v1alpha1 request on stdin and the
 // collector returns one result on stdout. A claim names one Kubernetes
 // cluster scope; the collector lists the configured read-only resource set
 // through its client seam and emits the kubernetes_live.* facts plus the
-// Kubernetes-relevant secrets/IAM posture facts. It is pre-release and holds
-// no producer authority until its reviewed cutover.
+// Kubernetes-relevant secrets/IAM posture facts.
 //
 // The component-extension host forwards the activation config subtree
 // verbatim as the SDK request Config, so a request may carry the standard

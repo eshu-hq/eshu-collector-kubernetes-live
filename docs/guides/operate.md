@@ -21,8 +21,8 @@ dashboards expecting it yet.
 
 | Dependency | Version or contract | Where it's pinned |
 |---|---|---|
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.1.0-rc.4` | `go.mod` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.7` | `go.mod` |
+| `github.com/eshu-hq/eshu-sdk/collector` | exact pin in `go.mod` | [go.mod](../../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/factschema` | exact pin in `go.mod` | [go.mod](../../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1`, `process` adapter | [manifest.yaml](../../manifest.yaml) |
 | Eshu core compatibility | `>=0.0.5 <0.2.0` | [manifest.yaml](../../manifest.yaml) |
 | Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.2.0` | [manifest.yaml](../../manifest.yaml) |

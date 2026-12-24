@@ -131,4 +131,4 @@ logs a probe with outcome `rejected` for it. `dependsOn` package
 references are not collected: they live in package metadata, not on the
 Configuration object.
 
-New to the words *fact* and *claim*? [Concepts](../concepts/README.md) defines them in plain language.
+New to the words *fact* and *claim*? [Getting started](../getting-started/README.md#what-just-happened) defines them in plain language.

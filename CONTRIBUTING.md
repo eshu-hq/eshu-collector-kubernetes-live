@@ -21,7 +21,7 @@ skipped lanes stay skipped.
 |---|---|
 | Docs only (`README.md`, `LICENSE`, `CODEOWNERS`, `*.md`) | none |
 | Go sources, `go.mod`, `go.sum`, `.golangci.yml` | `lint`, `test`, `race`, `boundary`, `image`, `govulncheck` on deps |
-| Fixtures tests read (`collector/testdata/**`, `*.json`, `manifest.yaml`, `*.example.*`) | `test` only |
+| Fixtures tests read (`collector/testdata/**`, `*.json`, `deploy/**`, `manifest.yaml`, `*.example.*`) | `test` only |
 | Shell scripts (`**/*.sh`) | `shell` only (plus `image` and security lanes, which have no per-lane switch in the shared workflow) |
 | `Dockerfile`, `.dockerignore` | `test`, `image` |
 | `.github/workflows/**` | `actionlint`, plus `lint`, `test`, `race`, `boundary`, `image` |

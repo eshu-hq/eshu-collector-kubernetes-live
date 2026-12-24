@@ -5,15 +5,13 @@
 # auth resolves from the process environment behind the client factory seam;
 # values here never appear in facts, logs, or statuses.
 #
-# Cutover identity. When this activation replaces the in-tree Kubernetes live
-# collector, the claim the coordinator plans must equal the in-tree one, or
-# every stable fact key changes:
-#   host.scope.id        = the in-tree target's scope_id
-#                          (kubernetes_live:<stable id of the cluster_id>)
+# Claim identity. The claim the coordinator plans must match this activation,
+# or every stable fact key changes:
+#   host.scope.id        = kubernetes_live:<stable id of the cluster_id>
 #   host.scope.kind      = cluster
-#   host.sourceSystem    = the in-tree source system (kubernetes_live)
-# The generation id is claim-owned: reuse the in-tree generation on retry so
-# redelivery stays idempotent.
+#   host.sourceSystem    = kubernetes_live
+# The generation id is claim-owned: reuse it on retry so redelivery stays
+# idempotent.
 host:
   # Source system recorded on every fact. Match the claim the coordinator plans.
   sourceSystem: kubernetes_live
@@ -33,10 +31,10 @@ process:
   stdout_limit_bytes: 67108864
 config:
   # Exactly one target object, or {"targets":[...]} matched by claim scope.
-  cluster_id: ops-qa-1
-  display_name: ops-qa
+  cluster_id: example-cluster-1
+  display_name: example
   provider: eks
-  environment: ops-qa
+  environment: example
   # Non-sensitive descriptor of the source, recorded on every fact ref after
   # sanitization. Required: the host validator requires a source URI on every
   # fact.
@@ -64,9 +62,9 @@ config:
 #
 #   config:
 #     targets:
-#       - cluster_id: ops-qa-1
+#       - cluster_id: example-cluster-1
 #         provider: eks
-#         environment: ops-qa
+#         environment: example
 #         source_uri: https://kubernetes.default.svc
 #         aws:
 #           region: us-east-1
@@ -75,28 +73,30 @@ config:
 #           assume_role:
 #             mode: central_assume_role   # the only supported mode
 #             role_arn: arn:aws:iam::111122223333:role/eshu-aws-collector-cross-account-role
-#             external_id: eshu-ops-qa-collector
+#             external_id: example-external-id
 #         eks:
-#           cluster_name: ops-qa
+#           cluster_name: example
 #     limits:
 #       claim_timeout_seconds: 300
 #
 # The role needs eks:DescribeCluster, and the cluster must map it to a
 # read-only Kubernetes identity (an EKS access entry bound to a read-only
-# ClusterRole that excludes Secrets). The collector never lists Secrets.
+# ClusterRole that excludes Secrets: deploy/rbac-readonly.yaml). The collector
+# never lists Secrets. See docs/reference/kubernetes-readonly-rbac.md.
 #
 # Platform controllers are on by default. When the cluster serves Argo CD
 # AppProjects, Crossplane (Configurations, ProviderConfigs, and the Claims and
 # composite resources its XRDs declare), Karpenter (NodePools, EC2NodeClasses),
 # or Grafana Operator (dashboards, folders), the collector reads them if the
-# identity may list them; add get and list on those resources to the same
-# read-only ClusterRole. A resource left out is a forbidden_resource warning
-# for that family, not a failed claim. Only metadata is read: never a spec,
+# identity may list them; deploy/rbac-readonly.yaml grants `list` on the
+# static ones and deploy/rbac-crossplane-dynamic.yaml covers ProviderConfigs.
+# A resource left out is a forbidden_resource warning for that family, not a
+# failed claim. Only metadata is read: never a spec,
 # a Secret value, or dashboard JSON. To skip a family entirely (no discovery,
 # no list, no fact), set it to false on the target; omitted means on:
 #
 #   config:
-#     cluster_id: ops-qa-1
+#     cluster_id: example-cluster-1
 #     source_uri: https://kubernetes.default.svc
 #     platform_resources:
 #       argocd: true
@@ -106,11 +106,11 @@ config:
 #
 # Cassette replay (alternative to the live target above; the two forms are
 # mutually exclusive). The claim replays the one recorded scope whose scope id
-# matches the claim, with no cluster backend and no credentials. Record the
-# cassette in-tree and point the activation at the file; replay serves it on
+# matches the claim, with no cluster backend and no credentials. Keep the
+# cassette in the repository and point the activation at the file; replay serves it on
 # the claim path. An optional limits envelope may sit beside cassette_file.
 # config:
-#   cassette_file: /var/eshu/cassettes/ops-qa-1.json
+#   cassette_file: /var/eshu/cassettes/example-cluster-1.json
 #   limits:
 #     max_records_per_claim: 50000
 #     max_payload_bytes: 1048576
