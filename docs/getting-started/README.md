@@ -7,9 +7,25 @@ Nothing is stored (or changed) here.
 
 ## Run it once
 
+The repo ships a sanitized replay fixture, so the first run needs no
+cluster and no credentials:
+
+```bash
+go run ./cmd/collector --sdk-stdio < testdata/quickstart-request.json
+```
+
+The request replays `collector/testdata/replay-single-cluster.json` (a
+checked-in cassette, zero secrets) and the binary writes one
+`collector-sdk/v1alpha1` result with two facts to stdout. It exits 0;
+anything else means the run, not the cluster, is broken.
+
+Against a live cluster instead, point the process at one with
+`KUBECONFIG` (or run it in-cluster) and send a claim shaped like
+[config.example.yaml](../../config.example.yaml):
+
 ```bash
 go build -o /tmp/collector ./cmd/collector
-echo "$REQUEST" | /tmp/collector --sdk-stdio
+/tmp/collector --sdk-stdio < /tmp/live-request.json
 ```
 
 No cluster handy? Cassette replay serves a recorded snapshot with no credentials; see [Configuration](../reference/configuration.md). Replay proves only the recorded shape, never live access.
@@ -27,5 +43,6 @@ in [Diagrams](../diagrams/README.md) and
 
 - Every knob: [Configuration](../reference/configuration.md)
 - What comes out: [Facts](../reference/facts.md)
-- Day-2 work: [Guides](../guides/README.md)
+- Least privilege first: [RBAC manifest](../../deploy/rbac-readonly.yaml)
+- Day-2 work: [Operate](../guides/operate.md)
 - New words and boundaries: [Concepts](../concepts/README.md)

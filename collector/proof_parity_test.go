@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-// This file is new in the extraction: it is the #4047 cutover gate's
+// This file is new in the extraction: it is the cutover gate's
 // extracted-path half. It proves the extracted producer reproduces the
 // in-tree emission exactly — the same scopes, kinds, stable keys, fencing
 // tokens, and canonical payload bytes — against the same fixture-pack oracle

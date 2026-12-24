@@ -1,0 +1,271 @@
+{
+  "protocol_version": "collector-sdk/v1alpha1",
+  "claim": {
+    "component_id": "dev.eshu.collector.kubernetes-live",
+    "instance_id": "k8s-quickstart",
+    "collector_kind": "kubernetes_live",
+    "source_system": "kubernetes_live",
+    "scope": {
+      "id": "kubernetes_live:replay-single",
+      "kind": "cluster"
+    },
+    "source_run_id": "run-quickstart-1",
+    "generation_id": "generation-quickstart-1",
+    "work_item_id": "work-quickstart-1",
+    "fencing_token": "9",
+    "attempt": 1,
+    "deadline": "2030-01-01T00:00:00Z",
+    "config_handle": "component-config:kubernetes-live"
+  },
+  "contract": {
+    "protocol_version": "collector-sdk/v1alpha1",
+    "facts": [
+      {
+        "kind": "kubernetes_live.pod_template",
+        "schema_versions": [
+          "1.4.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.relationship",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.warning",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.namespace",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.service",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.ingress",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.node",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.persistent_volume_claim",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.persistent_volume",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.config_map_metadata",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.secret_metadata",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.network_policy",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.hpa",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.pdb",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.external_secret",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.gateway_route",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.gitops_application",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "kubernetes_live.platform_resource",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "k8s_service_account",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "k8s_rbac_role",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "k8s_rbac_binding",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "k8s_workload_identity_use",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "k8s_gcp_workload_identity_binding",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "k8s_service_account_token_posture",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "eks_irsa_annotation",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "eks_pod_identity_association",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      },
+      {
+        "kind": "secrets_iam_coverage_warning",
+        "schema_versions": [
+          "1.0.0"
+        ],
+        "source_confidence": [
+          "reported"
+        ]
+      }
+    ]
+  },
+  "config": {
+    "cassette_file": "collector/testdata/replay-single-cluster.json"
+  }
+}

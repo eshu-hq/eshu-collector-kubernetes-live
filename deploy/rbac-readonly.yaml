@@ -1,0 +1,133 @@
+# Read-only RBAC for the Eshu Kubernetes live collector.
+#
+# The collector only lists objects: every live call in
+# collector/clientgo is a paged List (plus API discovery, which needs no
+# RBAC rule), so this manifest grants exactly one verb, "list", and nothing
+# else. It never grants "secrets" (the collector never calls the Secrets
+# API) and never grants a write verb ("create", "update", "patch",
+# "delete").
+#
+# Apply with: kubectl apply -f deploy/rbac-readonly.yaml
+# The pod runs as serviceAccountName: eshu-kubernetes-live-collector
+# (see collector/clientgo/factory.go).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eshu-kubernetes-live-collector
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: eshu-kubernetes-live-collector-readonly
+rules:
+  # Core workloads, namespaces, and storage. ConfigMaps are list-only and
+  # key-names-only downstream: Kubernetes has no key-names-only list, so the
+  # API server sends values to the process and the collector keeps only key
+  # names (see docs/reference/configuration.md). Omit configmaps here if the
+  # process must not receive those bytes; the family then reports a
+  # forbidden_resource warning instead.
+  - apiGroups: [""]
+    resources:
+      ["namespaces", "pods", "services", "serviceaccounts", "nodes",
+        "persistentvolumeclaims", "persistentvolumes", "configmaps"]
+    verbs: ["list"]
+  # Workload controllers.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]
+    verbs: ["list"]
+  # Batch workloads.
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["list"]
+  # Routing and network policy.
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["list"]
+  # RBAC introspection (rules and bindings are facts, never edits).
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "clusterroles", "rolebindings", "clusterrolebindings"]
+    verbs: ["list"]
+  # Autoscalers and disruption budgets.
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["list"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["list"]
+  # Optional CRDs: each family is skipped silently when the cluster does not
+  # serve it, and reports a forbidden_resource warning when the identity may
+  # not list it. Delete any block below for a CRD family the cluster does
+  # not run; nothing else changes.
+  # External Secrets and Secrets Store CSI. SecretStores and
+  # ClusterSecretStores are listed only when an ExternalSecret needs its
+  # provider, and only the single top-level spec.provider key is kept.
+  # Secrets themselves are NEVER granted here.
+  - apiGroups: ["external-secrets.io"]
+    resources: ["externalsecrets", "secretstores", "clustersecretstores"]
+    verbs: ["list"]
+  - apiGroups: ["secrets-store.csi.x-k8s.io"]
+    resources: ["secretproviderclasses"]
+    verbs: ["list"]
+  # Gateway API routes. Parent Gateways are resolved from the routes, so the
+  # "gateways" entry stays: it supplies TLS Secret names from listeners.
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways", "httproutes", "grpcroutes"]
+    verbs: ["list"]
+  # GitOps applications (Argo CD and Flux).
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "applicationsets"]
+    verbs: ["list"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["list"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["list"]
+  # Optional platform controllers. Each family can also be switched off per
+  # target with config.platform_resources (argocd, crossplane, karpenter,
+  # grafana); a family left on but unlisted here is a forbidden_resource
+  # warning, not a failed claim. A ProviderConfig contributes only the NAME
+  # of the Secret it references.
+  - apiGroups: ["argoproj.io"]
+    resources: ["appprojects"]
+    verbs: ["list"]
+  - apiGroups: ["pkg.crossplane.io"]
+    resources: ["configurations"]
+    verbs: ["list"]
+  - apiGroups: ["apiextensions.crossplane.io"]
+    resources: ["compositeresourcedefinitions"]
+    verbs: ["list"]
+  - apiGroups: ["karpenter.sh"]
+    resources: ["nodepools"]
+    verbs: ["list"]
+  - apiGroups: ["karpenter.k8s.aws"]
+    resources: ["ec2nodeclasses"]
+    verbs: ["list"]
+  - apiGroups: ["grafana.integreatly.org"]
+    resources: ["grafanadashboards", "grafanafolders"]
+    verbs: ["list"]
+  # Crossplane ProviderConfigs live in one API group per provider
+  # (aws.upbound.io, kubernetes.crossplane.io, ...), and XRD-declared Claim
+  # and composite resources live in custom groups the cluster defines, so no
+  # static manifest can enumerate them. Add one list-only rule per group the
+  # cluster serves, following this shape; a group left out is a
+  # forbidden_resource warning for that family, and an XRD that names a
+  # reserved resource (never secrets, roles, or configmaps) is rejected
+  # before any list call. Example:
+  # - apiGroups: ["aws.upbound.io"]
+  #   resources: ["providerconfigs"]
+  #   verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: eshu-kubernetes-live-collector-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: eshu-kubernetes-live-collector-readonly
+subjects:
+  - kind: ServiceAccount
+    name: eshu-kubernetes-live-collector
+    namespace: default

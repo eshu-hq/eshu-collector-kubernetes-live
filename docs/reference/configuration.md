@@ -83,9 +83,13 @@ cluster-scoped `clustersecretstores` (`external-secrets.io`),
 `httproutes`, and `grpcroutes` (`gateway.networking.k8s.io`),
 `applications` and `applicationsets` (`argoproj.io`),
 `kustomizations` (`kustomize.toolkit.fluxcd.io`), and
-`helmreleases` (`helm.toolkit.fluxcd.io`). This repo ships no RBAC
-manifest, so grant the collector identity only `list` on that
-read-only set and stop there; it needs no write verbs.
+`helmreleases` (`helm.toolkit.fluxcd.io`). [deploy/rbac-readonly.yaml](../../deploy/rbac-readonly.yaml)
+is that grant as a ready-to-apply manifest: one `ServiceAccount`, one
+read-only `ClusterRole` (core, controller, optional-CRD, and platform
+sections, each commented), and the `ClusterRoleBinding` between them.
+Every rule grants exactly `list` and nothing else: the live backend only
+ever issues `List` calls (plus API discovery, which needs no RBAC rule),
+it never calls the Secrets API, and it needs no write verb.
 
 - **Secrets: grant nothing.** The collector never calls the Secrets
   API. `kubernetes_live.secret_metadata` facts are inferred from the
@@ -133,6 +137,29 @@ read-only set and stop there; it needs no write verbs.
   generation; the rest of the snapshot still commits. Never grant
   Secrets: a ProviderConfig contributes only the name of the Secret
   it references.
+
+## Environment variables
+
+The activation config holds no secrets; the few credentials the collector
+needs arrive by environment. Only these variables are read; anything else in
+the environment is ignored.
+
+| Variable | Read by | What it does |
+|---|---|---|
+| `KUBECONFIG` | `collector/clientgo` (`DefaultFactory`) | Explicit kubeconfig file for out-of-cluster collection. Wins over the in-cluster service account; when unset, the pod's mounted service-account token is used. |
+| `KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT` | `client-go` `rest.InClusterConfig` | API server address for in-cluster auth. Set automatically by Kubernetes on every pod; the token and CA come from the mounted files `/var/run/secrets/kubernetes.io/serviceaccount/token` and `ca.crt`, never from the environment. |
+| `AWS_REGION`, `AWS_DEFAULT_REGION` | AWS SDK default chain | Region fallback only. The target's `config.aws.region` always wins: the collector passes it as `WithRegion` and then pins `cfg.Region` to it before any call. |
+| `AWS_PROFILE`, `AWS_DEFAULT_PROFILE` | AWS SDK default chain | Which named profile to load from the shared files. Unset loads the default profile chain. |
+| `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE` | AWS SDK default chain | Paths to the shared config and credentials files. |
+| `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN` | AWS SDK default chain | IRSA in a pod: the SDK exchanges the mounted web-identity token for the named role. This is the normal EKS credential path for this collector. |
+| `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` | AWS SDK default chain | ECS-style container credential endpoints, honored when the collector runs on ECS. |
+| `AWS_EC2_METADATA_DISABLED` | AWS SDK default chain | Set to `true` in tests and rehearsals to keep the SDK from reaching the EC2 metadata endpoint. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | AWS SDK default chain | Static credentials. Works for same-account `eks:DescribeCluster` reads; the cross-account `assume_role` path still requires `external_id` in config. Prefer IRSA over static keys. |
+| `COLLECTOR_IMAGE_REF` | `cmd/collector seed` | Digest-pinned image reference stamped into the seeded manifest when `--image-ref` is absent. |
+
+For EKS targets the AWS identity needs `eks:DescribeCluster` (and
+`sts:AssumeRole` on the central role when `assume_role` is set), mapped to
+the read-only ClusterRole above via an EKS access entry.
 
 ## Claim budget
 

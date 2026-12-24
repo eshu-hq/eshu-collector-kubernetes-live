@@ -9,8 +9,7 @@
 // collector returns one result on stdout. A claim names one Kubernetes
 // cluster scope; the collector lists the configured read-only resource set
 // through its client seam and emits the kubernetes_live.* facts plus the
-// Kubernetes-relevant secrets/IAM posture facts. It is pre-release and holds
-// no producer authority until its reviewed cutover.
+// Kubernetes-relevant secrets/IAM posture facts.
 //
 // The component-extension host forwards the activation config subtree
 // verbatim as the SDK request Config, so a request may carry the standard

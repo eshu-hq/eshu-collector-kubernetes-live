@@ -24,6 +24,6 @@ the release workflow builds, signs, and attests the image. A tag
 on any other commit fails before anything builds or pushes.
 
 Before tagging, run the local gate from
-[Contributing](../contributing/README.md) and re-read
+[CONTRIBUTING.md](../../CONTRIBUTING.md) and re-read
 [manifest.yaml](../../manifest.yaml): the manifest version, the
 git tag, and the pinned image digest must agree.

@@ -1,9 +1,5 @@
 # eshu-collector-kubernetes-live
 
-**Status: pre-release.** Eshu core still owns this data in
-production. This repo has no authority to publish facts on its own
-yet.
-
 In a nutshell: this collector reads live Kubernetes cluster
 metadata and hands Eshu evidence about workloads, namespaces,
 service accounts, and access rules in one cluster. Eshu can then
@@ -56,6 +52,29 @@ With no arguments (or `--sdk-stdio`) the binary reads one
 to stdout. The host owns claims and commits; this binary never
 commits facts itself.
 
+## Try it with no cluster
+
+```bash
+go run ./cmd/collector --sdk-stdio < testdata/quickstart-request.json
+```
+
+The committed fixture replays a sanitized cassette
+(`collector/testdata/replay-single-cluster.json`, zero secrets) and the
+binary writes one `collector-sdk/v1alpha1` result with two facts to
+stdout, exiting 0. The full walkthrough lives in
+[Getting started](docs/getting-started/README.md).
+
+## Least privilege
+
+[deploy/rbac-readonly.yaml](deploy/rbac-readonly.yaml) is the grant to
+apply: one `ServiceAccount`, one list-only `ClusterRole`, and the
+`ClusterRoleBinding` between them. The collector only ever issues `List`
+calls, never touches the Secrets API, and needs no write verb. For EKS
+targets the AWS identity also needs `eks:DescribeCluster` (plus
+`sts:AssumeRole` when `assume_role` is set); every other credential
+arrives by environment, documented in the
+[environment-variable table](docs/reference/configuration.md#environment-variables).
+
 ## Documentation
 
 Start at the [docs index](docs/README.md). Shortcuts people use most:
@@ -72,6 +91,7 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 - [eshu](https://github.com/eshu-hq/eshu), Eshu core
 - [eshu-sdk](https://github.com/eshu-hq/eshu-sdk), collector and fact-schema contracts
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy), deployment charts and activations
+- [Collector authoring](https://github.com/eshu-hq/eshu/blob/main/docs/public/guides/collector-authoring.md) and [Community extension authoring](https://github.com/eshu-hq/eshu/blob/main/docs/public/extend/community-extension-authoring.md), the canonical collector and protocol docs
 - [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 

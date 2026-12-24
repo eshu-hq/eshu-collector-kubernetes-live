@@ -5,7 +5,7 @@ hand) can lay down the component without a shell script.
 
 ```bash
 go build -o /tmp/collector ./cmd/collector
-echo "$REQUEST" | /tmp/collector --sdk-stdio
+/tmp/collector --sdk-stdio < testdata/quickstart-request.json
 /tmp/collector seed --dest /component
 ```
 
