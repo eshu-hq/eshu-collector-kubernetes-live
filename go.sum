@@ -40,10 +40,10 @@ github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/emicklei/go-restful/v3 v3.13.0 h1:C4Bl2xDndpU6nJ4bc1jXd+uTmYPVUwkD6bFY/oTyCes=
 github.com/emicklei/go-restful/v3 v3.13.0/go.mod h1:6n3XBCmQQb25CM2LCACGz8ukIrRry+4bhvbpWn3mrbc=
-github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261212183559-4e8a70ed2784 h1:DoFdO07OsFl7VdfB2MQ92nhPH5TGEtOInFNPrJIffqk=
-github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261212183559-4e8a70ed2784/go.mod h1:Qk5C32THibALhE9cPtQrQ48S0DAxtStJobU2ApqI2MI=
-github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.27 h1:jeSFOlS9X/6NA5E5FXad4vC8dqJBp5RYNhr5XEQSLWo=
-github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.27/go.mod h1:4c9IutOBr9AEZWeBx8AJejafz80Cq2vTf2KfIJ7pr/Y=
+github.com/eshu-hq/eshu-sdk/collector v0.2.0 h1:rOE/VncwUypjZ/b9364aifBJ2+8yYuxqutb0kqdggwA=
+github.com/eshu-hq/eshu-sdk/collector v0.2.0/go.mod h1:Qk5C32THibALhE9cPtQrQ48S0DAxtStJobU2ApqI2MI=
+github.com/eshu-hq/eshu-sdk/factschema v0.1.0 h1:x6NqBeL+X6+MnP4VY57gSseEnMFAGT6qcPcUkEX1um4=
+github.com/eshu-hq/eshu-sdk/factschema v0.1.0/go.mod h1:4c9IutOBr9AEZWeBx8AJejafz80Cq2vTf2KfIJ7pr/Y=
 github.com/fxamacker/cbor/v2 v2.9.4 h1:xwjVlxEMR3S605oUlgBjKLTTeGFciYPGYCtF/35LKGo=
 github.com/fxamacker/cbor/v2 v2.9.4/go.mod h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=

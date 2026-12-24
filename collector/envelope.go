@@ -10,10 +10,9 @@ import (
 	"time"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 	sdkfactschema "github.com/eshu-hq/eshu-sdk/factschema"
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
-
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/redact"
 )
 
 // Provenance: ported from go/internal/collector/kuberneteslive/envelope.go at
@@ -284,7 +283,7 @@ func sanitizeURL(raw string) string {
 		// Not hierarchical, so User can be nil with a credential in plain
 		// sight (`svc:SECRET@host/x` keeps it in Opaque). Ask net/url about
 		// the authority spelling and drop the value when it carries userinfo.
-		if redact.CarriesUserinfo(trimmed) {
+		if urlredact.CarriesUserinfo(trimmed) {
 			return ""
 		}
 		return trimmed

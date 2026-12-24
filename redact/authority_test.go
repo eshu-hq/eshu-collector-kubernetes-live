@@ -3,19 +3,25 @@
 
 package redact
 
+// These tests pin the shared eshu-sdk urlredact authority helpers this package
+// delegates to (RepoURL and the collector envelope use them), so a future SDK
+// bump that weakens credential redaction fails here, not in production.
+
 import (
 	"errors"
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 )
 
 func TestAuthorityReadsUserinfoFromDirectParse(t *testing.T) {
 	t.Parallel()
 
-	parsed, rewritten, err := Authority("https://user:pass@example.com/x")
+	parsed, rewritten, err := urlredact.Authority("https://user:pass@example.com/x")
 	if err != nil {
-		t.Fatalf("Authority() error = %v", err)
+		t.Fatalf("urlredact.Authority() error = %v", err)
 	}
 	if rewritten {
 		t.Fatal("rewritten = true, want false for a direct authority parse")
@@ -30,9 +36,9 @@ func TestAuthorityReparsesOpaqueBodiesShapedLikeAnAuthority(t *testing.T) {
 
 	// Without the "//" rewrite net/url reads scheme "svc" with the password
 	// in Opaque and reports no credential at all.
-	parsed, rewritten, err := Authority("svc:PASSWORD@h.internal:5432/tool")
+	parsed, rewritten, err := urlredact.Authority("svc:PASSWORD@h.internal:5432/tool")
 	if err != nil {
-		t.Fatalf("Authority() error = %v", err)
+		t.Fatalf("urlredact.Authority() error = %v", err)
 	}
 	if !rewritten {
 		t.Fatal("rewritten = false, want true for an opaque authority-shaped body")
@@ -46,9 +52,9 @@ func TestAuthorityLeavesNonAuthorityOpaqueBodiesAlone(t *testing.T) {
 	t.Parallel()
 
 	for _, value := range []string{"mcp:tool/name", "pkg:npm/lodash@4.17.21", "https://example.com/x"} {
-		_, rewritten, err := Authority(value)
+		_, rewritten, err := urlredact.Authority(value)
 		if err != nil {
-			t.Fatalf("Authority(%q) error = %v", value, err)
+			t.Fatalf("urlredact.Authority(%q) error = %v", value, err)
 		}
 		if rewritten {
 			t.Fatalf("rewritten = true for %q, want the direct parse kept", value)
@@ -60,9 +66,9 @@ func TestAuthorityErrorsNeverRepeatTheValue(t *testing.T) {
 	t.Parallel()
 
 	const secret = "SECRET-HOST-7734"
-	_, _, err := Authority("http://" + secret + ":badport/")
+	_, _, err := urlredact.Authority("http://" + secret + ":badport/")
 	if err == nil {
-		t.Fatal("Authority() error = nil, want the bad port rejected")
+		t.Fatal("urlredact.Authority() error = nil, want the bad port rejected")
 	}
 	if strings.Contains(err.Error(), secret) {
 		t.Fatalf("error repeats the input host: %v", err)
@@ -80,8 +86,8 @@ func TestCarriesUserinfoFindsCredentialsInBothReadings(t *testing.T) {
 		"svc:PASSWORD@h.internal:5432/tool",
 		"mailto:user@example.com",
 	} {
-		if !CarriesUserinfo(value) {
-			t.Fatalf("CarriesUserinfo(%q) = false, want true", value)
+		if !urlredact.CarriesUserinfo(value) {
+			t.Fatalf("urlredact.CarriesUserinfo(%q) = false, want true", value)
 		}
 	}
 }
@@ -94,8 +100,8 @@ func TestCarriesUserinfoClearsPlainValues(t *testing.T) {
 		"mcp:tool/name",
 		"pkg:npm/lodash@4.17.21",
 	} {
-		if CarriesUserinfo(value) {
-			t.Fatalf("CarriesUserinfo(%q) = true, want false", value)
+		if urlredact.CarriesUserinfo(value) {
+			t.Fatalf("urlredact.CarriesUserinfo(%q) = true, want false", value)
 		}
 	}
 }
@@ -103,25 +109,28 @@ func TestCarriesUserinfoClearsPlainValues(t *testing.T) {
 func TestCarriesUserinfoFailsClosedOnUnparseableValues(t *testing.T) {
 	t.Parallel()
 
-	if !CarriesUserinfo("http://example.com/\x7f") {
-		t.Fatal("CarriesUserinfo(unparseable) = false, want fail-closed true")
+	if !urlredact.CarriesUserinfo("http://example.com/\x7f") {
+		t.Fatal("urlredact.CarriesUserinfo(unparseable) = false, want fail-closed true")
 	}
 }
 
-func TestOpaqueHasAuthorityReadsOnlyTheFirstSegment(t *testing.T) {
+// TestCarriesUserinfoReadsOnlyTheFirstOpaqueSegment pins, through the public
+// predicate, that only an authority-shaped first opaque segment can carry
+// userinfo: the SDK keeps the segment check private.
+func TestCarriesUserinfoReadsOnlyTheFirstOpaqueSegment(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]bool{
-		"":                false,
-		"tool":            false,
-		"PASSWORD@h:5432": true,
-		"a@b/c":           true,
-		"a/b@c":           false,
-		"npm/lodash@4.17": false,
+		"svc:tool":                      false,
+		"svc:PASSWORD@h:5432":           true,
+		"svc:a@b/c":                     true,
+		"svc:a/b@c":                     false,
+		"svc:npm/lodash@4.17":           false,
+		"svc:" + strings.Repeat("x", 8): false,
 	}
-	for opaque, want := range cases {
-		if got := opaqueHasAuthority(opaque); got != want {
-			t.Errorf("opaqueHasAuthority(%q) = %v, want %v", opaque, got, want)
+	for value, want := range cases {
+		if got := urlredact.CarriesUserinfo(value); got != want {
+			t.Errorf("CarriesUserinfo(%q) = %v, want %v", value, got, want)
 		}
 	}
 }
@@ -139,8 +148,8 @@ func TestParseErrorReasonKeepsStaticMessages(t *testing.T) {
 		"invalid IP-literal",
 		"missing ']' in host",
 	} {
-		if got := ParseErrorReason(errors.New(msg)); got != msg {
-			t.Errorf("ParseErrorReason(%q) = %q, want it verbatim", msg, got)
+		if got := urlredact.ParseErrorReason(errors.New(msg)); got != msg {
+			t.Errorf("urlredact.ParseErrorReason(%q) = %q, want it verbatim", msg, got)
 		}
 	}
 }
@@ -148,16 +157,16 @@ func TestParseErrorReasonKeepsStaticMessages(t *testing.T) {
 func TestParseErrorReasonStripsQuotedInput(t *testing.T) {
 	t.Parallel()
 
-	if got := ParseErrorReason(errors.New(`invalid port ":secret" after host`)); got != "invalid port after host" {
+	if got := urlredact.ParseErrorReason(errors.New(`invalid port ":secret" after host`)); got != "invalid port after host" {
 		t.Errorf("port reason = %q, want the fixed text", got)
 	}
-	if got := ParseErrorReason(errors.New(`invalid host: "secret-host"`)); got != "invalid host" {
+	if got := urlredact.ParseErrorReason(errors.New(`invalid host: "secret-host"`)); got != "invalid host" {
 		t.Errorf("host reason = %q, want the fixed text", got)
 	}
-	if got := ParseErrorReason(url.EscapeError("%zz")); got != "invalid URL escape" {
+	if got := urlredact.ParseErrorReason(url.EscapeError("%zz")); got != "invalid URL escape" {
 		t.Errorf("escape reason = %q, want the fixed text", got)
 	}
-	if got := ParseErrorReason(url.InvalidHostError("secrethost")); got != "invalid character in host name" {
+	if got := urlredact.ParseErrorReason(url.InvalidHostError("secrethost")); got != "invalid character in host name" {
 		t.Errorf("host-char reason = %q, want the fixed text", got)
 	}
 }
@@ -165,7 +174,7 @@ func TestParseErrorReasonStripsQuotedInput(t *testing.T) {
 func TestParseErrorReasonFailsClosedOnUnknownMessages(t *testing.T) {
 	t.Parallel()
 
-	if got := ParseErrorReason(errors.New("a message a future Go version adds")); got != "malformed URL" {
+	if got := urlredact.ParseErrorReason(errors.New("a message a future Go version adds")); got != "malformed URL" {
 		t.Errorf("unknown reason = %q, want fail-closed malformed URL", got)
 	}
 }
@@ -174,35 +183,7 @@ func TestParseErrorReasonUnwrapsURLErrors(t *testing.T) {
 	t.Parallel()
 
 	inner := &url.Error{Op: "parse", URL: "http://secret/", Err: errors.New("empty url")}
-	if got := ParseErrorReason(inner); got != "empty url" {
+	if got := urlredact.ParseErrorReason(inner); got != "empty url" {
 		t.Errorf("wrapped reason = %q, want the inner static message", got)
-	}
-}
-
-func TestErrWithoutValueKeepsOperationWithoutInput(t *testing.T) {
-	t.Parallel()
-
-	// Built dynamically: a constant invalid URL trips SA1007, and the point
-	// here is the runtime rebuild, not the parse.
-	port := strings.TrimSpace("secretport")
-	_, err := url.Parse("http://example.com:" + port + "/")
-	if err == nil {
-		t.Fatal("url.Parse() error = nil, want a bad-port failure to rebuild")
-	}
-	rebuilt := errWithoutValue(err)
-	if strings.Contains(rebuilt.Error(), "secretport") {
-		t.Fatalf("rebuilt error repeats the input port: %v", rebuilt)
-	}
-	if !strings.Contains(rebuilt.Error(), "parse") {
-		t.Fatalf("rebuilt error drops the operation: %v", rebuilt)
-	}
-}
-
-func TestErrWithoutValuePassesThroughNonURLErrors(t *testing.T) {
-	t.Parallel()
-
-	sentinel := errors.New("boom")
-	if errWithoutValue(sentinel) != sentinel {
-		t.Fatal("errWithoutValue() rewrote a non-URL error")
 	}
 }

@@ -6,6 +6,8 @@ package redact
 import (
 	"net/url"
 	"strings"
+
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 )
 
 // RepoURL returns a source-repository or cluster URL with every component
@@ -42,7 +44,7 @@ func RepoURL(raw string) string {
 		return ""
 	}
 	if parsed.Scheme == "" || parsed.Host == "" {
-		if CarriesUserinfo(value) || carriesAt(value) {
+		if urlredact.CarriesUserinfo(value) || carriesAt(value) {
 			return ""
 		}
 		return stripQueryAndFragment(value)
