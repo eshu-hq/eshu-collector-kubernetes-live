@@ -1,0 +1,133 @@
+# Read-only RBAC for the Eshu Kubernetes live collector.
+#
+# Every rule below is `list`: the collector never calls get, watch, or any
+# write verb, and it never touches Secrets. Apply it to the cluster the
+# collector reads, then bind the identity the collector runs as:
+#
+#   kubectl apply -f deploy/rbac-readonly.yaml
+#
+# Optional resource families (External Secrets, Secrets Store CSI, Gateway
+# API, Argo CD, Flux, Crossplane, Karpenter, Grafana Operator) may be left
+# out of the cluster. A rule for a group the cluster does not serve is
+# harmless. A family you do not grant is reported as a forbidden_resource
+# warning and a partial generation, not a failed claim.
+#
+# Crossplane ProviderConfigs and the Claims and composite resources declared
+# by XRDs live in groups chosen by the installed providers and XRDs. Grant
+# them with deploy/rbac-crossplane-dynamic.yaml, see
+# docs/reference/kubernetes-readonly-rbac.md.
+#
+# Replace the namespace and ServiceAccount name to match your install (drop
+# the Namespace document if it already exists). For an
+# Amazon EKS access-entry deployment, bind the Group subject below instead of
+# the ServiceAccount; see the reference page.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eshu
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eshu-kubernetes-live-collector
+  namespace: eshu
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: eshu-kubernetes-live-collector-readonly
+rules:
+  # Core objects. configmaps: list returns the data to the collector process;
+  # it keeps key names only. Omit configmaps to keep those bytes away from the
+  # process, at the cost of a forbidden_resource warning.
+  - apiGroups: [""]
+    resources:
+      - namespaces
+      - pods
+      - services
+      - serviceaccounts
+      - nodes
+      - persistentvolumes
+      - persistentvolumeclaims
+      - configmaps
+    verbs: ["list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]
+    verbs: ["list"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["list"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["list"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["list"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["list"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "clusterroles", "rolebindings", "clusterrolebindings"]
+    verbs: ["list"]
+  # Optional CRD families.
+  # secretstores and clustersecretstores: list returns each store's whole
+  # spec; the collector keeps only the store name and the one top-level key
+  # under spec.provider.
+  - apiGroups: ["external-secrets.io"]
+    resources: ["externalsecrets", "secretstores", "clustersecretstores"]
+    verbs: ["list"]
+  - apiGroups: ["secrets-store.csi.x-k8s.io"]
+    resources: ["secretproviderclasses"]
+    verbs: ["list"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways", "httproutes", "grpcroutes"]
+    verbs: ["list"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "applicationsets", "appprojects"]
+    verbs: ["list"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["list"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["list"]
+  # Platform controller families (each can be switched off with
+  # config.platform_resources).
+  - apiGroups: ["pkg.crossplane.io"]
+    resources: ["configurations"]
+    verbs: ["list"]
+  - apiGroups: ["apiextensions.crossplane.io"]
+    resources: ["compositeresourcedefinitions"]
+    verbs: ["list"]
+  - apiGroups: ["karpenter.sh"]
+    resources: ["nodepools"]
+    verbs: ["list"]
+  - apiGroups: ["karpenter.k8s.aws"]
+    resources: ["ec2nodeclasses"]
+    verbs: ["list"]
+  - apiGroups: ["grafana.integreatly.org"]
+    resources: ["grafanadashboards", "grafanafolders"]
+    verbs: ["list"]
+  # API discovery. Kubernetes grants these to every authenticated user through
+  # system:discovery; listing them keeps the manifest self-contained for
+  # clusters that tightened that default.
+  - nonResourceURLs: ["/api", "/api/*", "/apis", "/apis/*"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: eshu-kubernetes-live-collector-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: eshu-kubernetes-live-collector-readonly
+subjects:
+  - kind: ServiceAccount
+    name: eshu-kubernetes-live-collector
+    namespace: eshu
+  # Amazon EKS access entry: map the collector's IAM role to this Kubernetes
+  # group (kubernetesGroups on the access entry) and uncomment.
+  # - apiGroup: rbac.authorization.k8s.io
+  #   kind: Group
+  #   name: eshu-kubernetes-live-collector

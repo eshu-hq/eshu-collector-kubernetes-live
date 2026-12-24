@@ -1,9 +1,5 @@
 # eshu-collector-kubernetes-live
 
-**Status: pre-release.** Eshu core still owns this data in
-production. This repo has no authority to publish facts on its own
-yet.
-
 In a nutshell: this collector reads live Kubernetes cluster
 metadata and hands Eshu evidence about workloads, namespaces,
 service accounts, and access rules in one cluster. Eshu can then
@@ -48,6 +44,26 @@ families can be switched off per target with `platform_resources`.
 - Don't use cassette replay to prove live access.
   Replay needs no credentials and proves only the recorded shape.
 
+## Quickstart
+
+No cluster or credentials needed. This replays a checked-in recorded
+snapshot (a cassette) through the same binary the Eshu host runs. From
+the repository root:
+
+```bash
+go build -o /tmp/collector ./cmd/collector
+/tmp/collector --sdk-stdio < examples/quickstart-request.json
+```
+
+The command exits 0, logs one claim line to stderr, and writes one JSON
+result to stdout with `"state":"complete"` and two typed facts,
+`kubernetes_live.pod_template` and `kubernetes_live.relationship`. To see
+just the summary, pipe stdout through `jq '{state, facts: [.facts[].kind]}'`.
+The cassette path in the request is relative, so run it from the repository
+root. Replay proves only the recorded shape, never live access; see
+[Getting started](docs/getting-started/README.md) for what happened and how
+to point it at a real cluster.
+
 ## How Eshu runs it
 
 The host runs one claim per process invocation.
@@ -55,6 +71,41 @@ With no arguments (or `--sdk-stdio`) the binary reads one
 `collector-sdk/v1alpha1` request from stdin and writes one result
 to stdout. The host owns claims and commits; this binary never
 commits facts itself.
+
+## Environment variables and flags
+
+The collector reads two environment variables itself. Everything else about
+a cluster target lives in the activation config; see
+[Configuration](docs/reference/configuration.md) and
+[config.example.yaml](config.example.yaml).
+
+| Name | Used by | What it does |
+|---|---|---|
+| `KUBECONFIG` | Claim mode, targets without `aws`/`eks` blocks | Path to one kubeconfig file. When set it wins over the in-cluster service account. Not a path list. |
+| `COLLECTOR_IMAGE_REF` | `seed` subcommand | Digest-pinned image reference (`name@sha256:<64 hex>`) stamped into the seeded manifest. The `--image-ref` flag wins when both are set. |
+| `KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT` | In-cluster mode | Set by Kubernetes inside a pod; `client-go` reads them to find the API server when `KUBECONFIG` is unset. |
+| `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, and the other standard AWS SDK variables | Targets with `aws`/`eks` blocks only | Read by the AWS SDK for Go v2 default credential chain (for example IRSA), not by this repo. The region comes from `config.aws.region`. |
+
+With neither `KUBECONFIG` nor an in-cluster service account, a live claim
+fails closed with a retryable error. A target with `aws` and `eks` blocks
+never falls back to either.
+
+| Flag | What it does |
+|---|---|
+| `--sdk-stdio` | Serve one claim from stdin (the default with no arguments) |
+| `seed --dest DIR` | Write the binary and `manifest.yaml` into `DIR` |
+| `seed --image-ref REF` | Stamp a digest-pinned image reference into the seeded manifest |
+
+## Read-only RBAC
+
+The collector only issues `list` calls, never `get`, `watch`, or a write
+verb, and it never reads Secrets. Apply
+[deploy/rbac-readonly.yaml](deploy/rbac-readonly.yaml) for a ready-made
+read-only `ClusterRole`, `ClusterRoleBinding`, and `ServiceAccount`. The
+[RBAC reference](docs/reference/kubernetes-readonly-rbac.md) explains every
+rule, the optional Crossplane grant, and the AWS permissions an Amazon EKS
+target needs (`eks:DescribeCluster`, plus `sts:AssumeRole` for a cross-account
+role).
 
 ## Documentation
 
@@ -64,6 +115,7 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 |---|---|
 | [Getting started](docs/getting-started/README.md) | Run it once, see facts come back |
 | [Configuration](docs/reference/configuration.md) | Every config field, credentials, and the claim budget |
+| [Read-only RBAC](docs/reference/kubernetes-readonly-rbac.md) | The exact `ClusterRole` the collector needs, and what it leaves out |
 | [Facts](docs/reference/facts.md) | The fact kinds it emits, mirroring the manifest |
 | [Diagrams](docs/diagrams/README.md) | Every diagram, with captions and text versions |
 
@@ -71,9 +123,11 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 
 - [eshu](https://github.com/eshu-hq/eshu), Eshu core
 - [eshu-sdk](https://github.com/eshu-hq/eshu-sdk), collector and fact-schema contracts
+- [Collector authoring guide](https://github.com/eshu-hq/eshu/blob/main/docs/public/guides/collector-authoring.md) and [SDK wiring guide](https://github.com/eshu-hq/eshu-sdk/blob/main/docs/guides/wire-up-a-collector.md), the protocol and wiring this collector follows
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy), deployment charts and activations
 - [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
+## What is proven
 
 Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4.0.20261212183559-4e8a70ed2784` and
 `github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.27`. Proof carried by the

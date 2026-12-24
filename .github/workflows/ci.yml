@@ -24,12 +24,14 @@
 # by dockerfile_test.go (TestCIBuildsTheReleaseImage requires the reusable
 # image lane with "run-image: true" below, or a direct "docker build" of
 # "./Dockerfile") and release.yml by release_workflow_test.go.
-# config.example.yaml has no test reader today but rides the explicit
-# *.example.* fixtures entry. README.md is opened by readme_test.go, which
-# asserts both pin lines (TestReadmePinsMatchGoMod) and seven prose phrases
-# (TestReadmeProofClaimsNameThePodTemplateExclusion), so prose edits stay in
-# the docs class per the epic table: a rewording reds main on the post-merge
-# push, which runs every lane.
+# deploy/*.yaml is read by collector/clientgo/rbac_manifest_test.go, and
+# examples/quickstart-request.json by quickstart_request_test.go (covered by
+# the **/*.json entry). config.example.yaml has no test reader today but rides
+# the explicit *.example.* fixtures entry. README.md is opened by
+# readme_test.go, which asserts both pin lines (TestReadmePinsMatchGoMod) and
+# seven prose phrases (TestReadmeProofClaimsNameThePodTemplateExclusion), so
+# prose edits stay in the docs class per the epic table: a rewording reds main
+# on the post-merge push, which runs every lane.
 name: ci
 
 on:
@@ -93,6 +95,7 @@ jobs:
               - 'manifest.yaml'
               - 'config.example.yaml'
               - 'grant.example.json'
+              - 'deploy/**'
             shell:
               - '**/*.sh'
             deps:

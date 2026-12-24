@@ -1,0 +1,44 @@
+# Optional read-only RBAC for the Crossplane resources whose API group is not
+# fixed: ProviderConfigs (one group per installed provider) and the Claims and
+# composite resources that XRDs declare. Apply it after
+# deploy/rbac-readonly.yaml, only when you want those resources covered. The
+# collector lists the family only when the cluster serves it and this identity
+# may list it; a family left out is a forbidden_resource warning, not a failed
+# claim.
+#
+# providerconfigs is the only resource name granted, across every group. The
+# collector itself lists ProviderConfigs only in provider groups (one label
+# before .crossplane.io or .upbound.io, with an optional .m), so this grant is
+# wider than what it reads. Narrow apiGroups to your installed providers if
+# you prefer, for example ["aws.upbound.io", "kubernetes.crossplane.io"].
+#
+# Claims and composite resources: add one rule per XRD with that XRD's
+# spec.group and the plural names from spec.names.plural and
+# spec.claimNames.plural. The collector never lists a built-in group or
+# Secrets, whatever an XRD declares. See
+# docs/reference/kubernetes-readonly-rbac.md for an example.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: eshu-kubernetes-live-collector-crossplane
+rules:
+  - apiGroups: ["*"]
+    resources: ["providerconfigs"]
+    verbs: ["list"]
+  # Example XRD-declared resources; replace with your own group and plurals.
+  # - apiGroups: ["platform.example.org"]
+  #   resources: ["xdatabases", "databases"]
+  #   verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: eshu-kubernetes-live-collector-crossplane
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: eshu-kubernetes-live-collector-crossplane
+subjects:
+  - kind: ServiceAccount
+    name: eshu-kubernetes-live-collector
+    namespace: eshu

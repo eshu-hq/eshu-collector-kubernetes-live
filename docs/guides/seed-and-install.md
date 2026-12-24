@@ -5,9 +5,13 @@ hand) can lay down the component without a shell script.
 
 ```bash
 go build -o /tmp/collector ./cmd/collector
-echo "$REQUEST" | /tmp/collector --sdk-stdio
+/tmp/collector --sdk-stdio < examples/quickstart-request.json
 /tmp/collector seed --dest /component
 ```
+
+The middle command is the credential-free smoke test from
+[Getting started](../getting-started/README.md): it replays the checked-in
+cassette and exits 0. Run it from the repository root.
 
 `seed` writes `DIR/collector` (this binary, mode `0755`) and
 `DIR/manifest.yaml` (mode `0644`) so an init container can install

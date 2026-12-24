@@ -39,8 +39,7 @@ values win, then the top-level `limits` object, then the defaults.
 Values are clamped to ceilings in code (1,000,000 records, 16 MiB
 payload, 256 MiB result, 3,600 seconds).
 
-One correction to an older claim in these docs: config holds no
-secrets, but not every value stays out of facts or logs. `cluster_id`
+Config holds no secrets, but not every value stays out of facts or logs. `cluster_id`
 anchors the fact scope and forms part of every fact key, `source_uri`
 is recorded on facts after sanitization (credentials are stripped
 first), and failed EKS auth writes a structured JSON log line to
@@ -66,26 +65,19 @@ and unknown keys under either block fail closed without naming the key.
 An EKS target never falls back to `KUBECONFIG` or in-cluster
 credentials; any auth failure returns a retryable error and logs the
 failed stage as structured JSON on stderr. Grant the AWS identity
-`eks:DescribeCluster` and map it to a read-only EKS access entry or
-Kubernetes RBAC role matching the list below. No secret travels in
+`eks:DescribeCluster` (plus `sts:AssumeRole` on the target role when
+`assume_role` is set) and map it to an EKS access entry bound to the
+read-only `ClusterRole` described in
+[Read-only Kubernetes RBAC](kubernetes-readonly-rbac.md). No secret travels in
 activation config, facts, source URIs, logs, or statuses.
 
-The live backend only lists objects: namespaces, pods, workloads
-(Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs,
-CronJobs), Services, Ingresses, ServiceAccounts, Roles,
-ClusterRoles, RoleBindings, ClusterRoleBindings, Nodes,
-PersistentVolumes, PersistentVolumeClaims, ConfigMaps,
-NetworkPolicies, `autoscaling/v2` HorizontalPodAutoscalers, and
-`policy/v1` PodDisruptionBudgets. When the cluster serves them, it
-also lists `externalsecrets`, `secretstores`, and the
-cluster-scoped `clustersecretstores` (`external-secrets.io`),
-`secretproviderclasses` (`secrets-store.csi.x-k8s.io`), `gateways`,
-`httproutes`, and `grpcroutes` (`gateway.networking.k8s.io`),
-`applications` and `applicationsets` (`argoproj.io`),
-`kustomizations` (`kustomize.toolkit.fluxcd.io`), and
-`helmreleases` (`helm.toolkit.fluxcd.io`). This repo ships no RBAC
-manifest, so grant the collector identity only `list` on that
-read-only set and stop there; it needs no write verbs.
+The live backend only issues `list` calls: it never calls `get`, `watch`, or
+a write verb. [deploy/rbac-readonly.yaml](../../deploy/rbac-readonly.yaml)
+is a ready-to-apply read-only `ClusterRole` for the whole resource set, and
+[Read-only Kubernetes RBAC](kubernetes-readonly-rbac.md) lists every group
+and resource it covers, the optional Crossplane grant, and the AWS
+permissions an EKS target needs. Grant the collector identity only `list` on
+that set and stop there.
 
 - **Secrets: grant nothing.** The collector never calls the Secrets
   API. `kubernetes_live.secret_metadata` facts are inferred from the
@@ -121,7 +113,7 @@ read-only set and stop there; it needs no write verbs.
 - **Platform controllers** (Argo CD, Crossplane, Karpenter, Grafana
   Operator) are on by default: the collector reads what discovery
   reports and the identity may list, and a family you switch off with
-  `platform_resources` is never probed. Grant `get` and `list` on the
+  `platform_resources` is never probed. Grant `list` on the
   resources you want covered: `appprojects` in `argoproj.io`;
   `configurations` in `pkg.crossplane.io`; `providerconfigs` in each
   provider group; `compositeresourcedefinitions` in
@@ -133,6 +125,15 @@ read-only set and stop there; it needs no write verbs.
   generation; the rest of the snapshot still commits. Never grant
   Secrets: a ProviderConfig contributes only the name of the Secret
   it references.
+
+## Environment variables
+
+| Name | Used by | What it does |
+|---|---|---|
+| `KUBECONFIG` | Claim mode, targets without `aws`/`eks` blocks | Path to one kubeconfig file; wins over the in-cluster service account |
+| `COLLECTOR_IMAGE_REF` | `seed` subcommand | Digest-pinned image reference stamped into the seeded manifest; `--image-ref` wins |
+| `KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT` | In-cluster mode | Set by Kubernetes in a pod; read by `client-go` |
+| Standard AWS SDK variables (`AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, ...) | Targets with `aws`/`eks` blocks | Read by the AWS SDK default credential chain, not by this repo |
 
 ## Claim budget
 
