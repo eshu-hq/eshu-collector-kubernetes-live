@@ -62,15 +62,23 @@ func loadRBACRules(t *testing.T, path string) (map[string][]string, [][]string) 
 	return granted, nonResource
 }
 
-// TestReadOnlyRBACManifestCoversEveryListedResource keeps
-// deploy/rbac-readonly.yaml in step with the resources the adapter lists:
-// every one is granted `list`, nothing is granted beyond `list`, and Secrets
-// are never named.
+// TestReadOnlyRBACManifestCoversEveryListedResource checks
+// deploy/rbac-readonly.yaml against the resources the adapter lists: every
+// one is granted `list`, nothing is granted beyond `list`, and Secrets are
+// never named. Only the optional-family rules are derived from the adapter's
+// family constants. The core group/resource pairs are a curated snapshot, so
+// adding or removing a core list call in adapter.go, core_objects.go,
+// identity.go, network.go, or workloads.go also means editing that snapshot
+// here and the manifest; the test does not discover them.
 func TestReadOnlyRBACManifestCoversEveryListedResource(t *testing.T) {
 	t.Parallel()
 
 	granted, nonResource := loadRBACRules(t, "../../deploy/rbac-readonly.yaml")
 
+	// Curated snapshot of the core group/resource pairs the adapter lists
+	// (adapter.go, core_objects.go, identity.go, network.go, workloads.go).
+	// Update it by hand alongside those files. The optional families below
+	// come from the adapter's constants and need no manual edit.
 	want := []string{
 		"/namespaces", "/pods", "/services", "/serviceaccounts", "/nodes",
 		"/persistentvolumes", "/persistentvolumeclaims", "/configmaps",

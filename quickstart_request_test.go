@@ -9,9 +9,12 @@ import (
 	"encoding/json"
 	"flag"
 	"os"
+	"slices"
+	"sort"
 	"testing"
 	"time"
 
+	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -82,8 +85,17 @@ func TestQuickstartRequestFixtureServesFromCassette(t *testing.T) {
 	if result.State != sdk.ResultComplete {
 		t.Fatalf("State = %q, want complete", result.State)
 	}
-	if len(result.Facts) == 0 {
-		t.Fatal("quickstart replay returned no facts")
+	// The README promises exactly two typed facts; pin the count and the
+	// kind multiset so the claim cannot drift from the cassette replay.
+	gotKinds := make([]string, 0, len(result.Facts))
+	for _, fact := range result.Facts {
+		gotKinds = append(gotKinds, fact.Kind)
+	}
+	sort.Strings(gotKinds)
+	wantKinds := []string{corecollector.KubernetesPodTemplateFactKind, corecollector.KubernetesRelationshipFactKind}
+	sort.Strings(wantKinds)
+	if len(result.Facts) != 2 || !slices.Equal(gotKinds, wantKinds) {
+		t.Fatalf("quickstart fact kinds = %v (%d facts), want %v", gotKinds, len(result.Facts), wantKinds)
 	}
 	if _, err := sdk.NewValidator(Contract()).ValidateResult(result); err != nil {
 		t.Fatalf("ValidateResult() error = %v", err)
