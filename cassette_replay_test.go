@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -48,13 +48,13 @@ func TestCassetteClaimResultValidates(t *testing.T) {
 	}{
 		"complete": {
 			scopeID:   "kubernetes_live:replay-single",
-			fixture:   "collector/testdata/replay-single-cluster.json",
+			fixture:   "kuberneteslive/testdata/replay-single-cluster.json",
 			wantState: sdk.ResultComplete,
 			wantFacts: 2,
 		},
 		"warning partial": {
 			scopeID:   "kubernetes_live:replay-warn",
-			fixture:   "collector/testdata/replay-warning-partial.json",
+			fixture:   "kuberneteslive/testdata/replay-warning-partial.json",
 			wantState: sdk.ResultPartial,
 			wantFacts: 2,
 		},
@@ -142,7 +142,7 @@ func TestRecordWithoutClusterYieldsNoFacts(t *testing.T) {
 
 func mustScopeID(t *testing.T, clusterID string) string {
 	t.Helper()
-	scopeID, err := corecollector.ClusterScopeID(clusterID)
+	scopeID, err := kuberneteslive.ClusterScopeID(clusterID)
 	if err != nil {
 		t.Fatal(err)
 	}

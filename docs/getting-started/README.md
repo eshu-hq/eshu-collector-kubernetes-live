@@ -17,7 +17,7 @@ go build -o /tmp/collector ./cmd/collector
 [examples/quickstart-request.json](../../examples/quickstart-request.json)
 is a complete host request: one claim for the scope
 `kubernetes_live:replay-single`, the collector's contract, and a config that
-replays [the checked-in cassette](../../collector/testdata/replay-single-cluster.json).
+replays [the checked-in cassette](../../kuberneteslive/testdata/replay-single-cluster.json).
 It needs no cluster and no credentials. The cassette path is relative, so run
 the command from the repository root. The command exits 0, logs one claim
 line to stderr, and writes one JSON result to stdout with

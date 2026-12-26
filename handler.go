@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -29,7 +29,7 @@ type Handler struct {
 	Now func() time.Time
 	// ClientFactory builds read-only cluster clients; nil reports terminal
 	// collection_failed. Tests inject fakes here.
-	ClientFactory corecollector.ClientFactory
+	ClientFactory kuberneteslive.ClientFactory
 	// Log receives one bounded JSON diagnostic line per claim; nil discards
 	// it. The binary points it at stderr, which the extension host's process
 	// runner does not surface (it keeps only a byte count), so the line helps
@@ -96,10 +96,10 @@ func (h Handler) Handle(ctx context.Context, request Request) (sdk.Result, error
 		h.logFailure(claim, FailureCollection)
 		return failureResult(claim, started, Failure{Class: FailureCollection, Terminal: true}, 0), nil
 	}
-	source := corecollector.Source{
-		Config: corecollector.Config{
+	source := kuberneteslive.Source{
+		Config: kuberneteslive.Config{
 			CollectorInstanceID: claim.InstanceID,
-			Clusters:            []corecollector.ClusterTarget{target},
+			Clusters:            []kuberneteslive.ClusterTarget{target},
 		},
 		ClientFactory: h.ClientFactory,
 		Clock:         h.Now,
@@ -151,12 +151,12 @@ func (h Handler) handleReplay(
 		h.logFailure(claim, FailureClaimDeadline)
 		return failureResult(claim, started, Failure{Class: FailureClaimDeadline}, 0), nil
 	}
-	file, err := corecollector.LoadFile(replay.Path)
+	file, err := kuberneteslive.LoadFile(replay.Path)
 	if err != nil {
 		h.logConfigFailure(claim, err)
 		return budgetResult(claim, started, FailureInvalidConfig), nil
 	}
-	collected, err := corecollector.ReplayClaimedScope(file, claim.Scope.ID)
+	collected, err := kuberneteslive.ReplayClaimedScope(file, claim.Scope.ID)
 	if err != nil {
 		h.logConfigFailure(claim, err)
 		return budgetResult(claim, started, FailureInvalidConfig), nil
@@ -168,8 +168,8 @@ func (h Handler) handleReplay(
 	return h.completeResult(claim, collected, started, limits), nil
 }
 
-func (h Handler) completeResult(claim sdk.Claim, collected corecollector.CollectedSnapshot, started time.Time, limits ResourceUse) sdk.Result {
-	result, err := corecollector.ToSDKResult(claim, collected)
+func (h Handler) completeResult(claim sdk.Claim, collected kuberneteslive.CollectedSnapshot, started time.Time, limits ResourceUse) sdk.Result {
+	result, err := kuberneteslive.ToSDKResult(claim, collected)
 	if err != nil {
 		h.logConfigFailure(claim, err)
 		return budgetResult(claim, started, FailureInvalidConfig)
@@ -226,10 +226,10 @@ func checkBudgets(facts []sdk.Fact, limits ResourceUse) string {
 }
 
 // countWarnings counts warning facts in one snapshot for the partial status.
-// Both warning kinds count: mirroring collector.countWarnings keeps the
+// Both warning kinds count: mirroring kuberneteslive.countWarnings keeps the
 // satellite status in agreement with the replayed snapshot, so a secrets-only
 // warning snapshot reports its warnings instead of partial-with-zero.
-func countWarnings(envelopes []corecollector.Envelope) int {
+func countWarnings(envelopes []kuberneteslive.Envelope) int {
 	warnings := 0
 	for _, envelope := range envelopes {
 		if envelope.FactKind == FactKindWarning ||

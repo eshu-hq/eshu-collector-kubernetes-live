@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -26,7 +26,7 @@ func (c *blockingClient) PingReadOnly(ctx context.Context) error {
 
 func blockingHandler(limits ResourceUse) Handler {
 	return Handler{
-		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
+		ClientFactory: kuberneteslive.ClientFactoryFunc(func(context.Context, kuberneteslive.ClusterTarget) (kuberneteslive.Client, error) {
 			return &blockingClient{}, nil
 		}),
 		Limits: limits,

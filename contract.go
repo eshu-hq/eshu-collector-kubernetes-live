@@ -4,7 +4,7 @@
 package collector
 
 import (
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -14,10 +14,10 @@ const (
 	ComponentID = "dev.eshu.collector.kubernetes-live"
 	// CollectorKind is the durable collector family name for facts and scopes
 	// emitted by the Kubernetes live collector.
-	CollectorKind = corecollector.CollectorKind
+	CollectorKind = kuberneteslive.CollectorKind
 	// SourceSystem is the source system name facts carry when the claim does
 	// not name one. Hosted claims carry the activation's source system.
-	SourceSystem = corecollector.CollectorKind
+	SourceSystem = kuberneteslive.CollectorKind
 	// MetricsPrefix is the component-owned metric prefix the manifest declares.
 	// Nothing in this repository emits a metric under it yet.
 	MetricsPrefix = "eshu_dp_kubernetes_live_collector_"
@@ -28,84 +28,84 @@ const (
 const (
 	// SchemaVersionPodTemplate is the schema version of every
 	// kubernetes_live.pod_template fact.
-	SchemaVersionPodTemplate = corecollector.KubernetesPodTemplateSchemaVersion
+	SchemaVersionPodTemplate = kuberneteslive.KubernetesPodTemplateSchemaVersion
 	// SchemaVersionV1 is the schema version of every other fact kind this
 	// collector emits.
-	SchemaVersionV1 = corecollector.KubernetesRelationshipSchemaVersion
+	SchemaVersionV1 = kuberneteslive.KubernetesRelationshipSchemaVersion
 )
 
 // Fact kind aliases. They are core-owned: the host requires a producer grant
 // for each before accepting them from this component.
 const (
 	// FactKindPodTemplate identifies one pod-template observation fact.
-	FactKindPodTemplate = corecollector.KubernetesPodTemplateFactKind
+	FactKindPodTemplate = kuberneteslive.KubernetesPodTemplateFactKind
 	// FactKindRelationship identifies one directed object-edge fact.
-	FactKindRelationship = corecollector.KubernetesRelationshipFactKind
+	FactKindRelationship = kuberneteslive.KubernetesRelationshipFactKind
 	// FactKindWarning identifies one non-fatal collection warning fact.
-	FactKindWarning = corecollector.KubernetesWarningFactKind
+	FactKindWarning = kuberneteslive.KubernetesWarningFactKind
 	// FactKindNamespace identifies one namespace observation fact.
-	FactKindNamespace = corecollector.KubernetesNamespaceFactKind
+	FactKindNamespace = kuberneteslive.KubernetesNamespaceFactKind
 
 	// FactKindService identifies one Service object fact.
-	FactKindService = corecollector.KubernetesServiceFactKind
+	FactKindService = kuberneteslive.KubernetesServiceFactKind
 	// FactKindIngress identifies one Ingress object fact.
-	FactKindIngress = corecollector.KubernetesIngressFactKind
+	FactKindIngress = kuberneteslive.KubernetesIngressFactKind
 	// FactKindNode identifies one Node object fact.
-	FactKindNode = corecollector.KubernetesNodeFactKind
+	FactKindNode = kuberneteslive.KubernetesNodeFactKind
 	// FactKindPersistentVolumeClaim identifies one PersistentVolumeClaim fact.
-	FactKindPersistentVolumeClaim = corecollector.KubernetesPersistentVolumeClaimFactKind
+	FactKindPersistentVolumeClaim = kuberneteslive.KubernetesPersistentVolumeClaimFactKind
 	// FactKindPersistentVolume identifies one PersistentVolume fact.
-	FactKindPersistentVolume = corecollector.KubernetesPersistentVolumeFactKind
+	FactKindPersistentVolume = kuberneteslive.KubernetesPersistentVolumeFactKind
 	// FactKindConfigMapMetadata identifies one ConfigMap metadata fact (data
 	// key names only).
-	FactKindConfigMapMetadata = corecollector.KubernetesConfigMapMetadataFactKind
+	FactKindConfigMapMetadata = kuberneteslive.KubernetesConfigMapMetadataFactKind
 	// FactKindSecretMetadata identifies one Secret metadata fact, inferred
 	// from references; never Secret values.
-	FactKindSecretMetadata = corecollector.KubernetesSecretMetadataFactKind
+	FactKindSecretMetadata = kuberneteslive.KubernetesSecretMetadataFactKind
 	// FactKindNetworkPolicy identifies one NetworkPolicy fact.
-	FactKindNetworkPolicy = corecollector.KubernetesNetworkPolicyFactKind
+	FactKindNetworkPolicy = kuberneteslive.KubernetesNetworkPolicyFactKind
 	// FactKindHPA identifies one HorizontalPodAutoscaler fact.
-	FactKindHPA = corecollector.KubernetesHPAFactKind
+	FactKindHPA = kuberneteslive.KubernetesHPAFactKind
 	// FactKindPDB identifies one PodDisruptionBudget fact.
-	FactKindPDB = corecollector.KubernetesPDBFactKind
+	FactKindPDB = kuberneteslive.KubernetesPDBFactKind
 
 	// FactKindExternalSecret identifies one ExternalSecret or
 	// SecretProviderClass binding fact: remote key references and target
 	// Secret names, never values.
-	FactKindExternalSecret = corecollector.KubernetesExternalSecretFactKind
+	FactKindExternalSecret = kuberneteslive.KubernetesExternalSecretFactKind
 	// FactKindGatewayRoute identifies one Gateway API route fact.
-	FactKindGatewayRoute = corecollector.KubernetesGatewayRouteFactKind
+	FactKindGatewayRoute = kuberneteslive.KubernetesGatewayRouteFactKind
 	// FactKindGitOpsApplication identifies one Argo CD or Flux application
 	// fact, with credential-free repository URLs.
-	FactKindGitOpsApplication = corecollector.KubernetesGitOpsApplicationFactKind
+	FactKindGitOpsApplication = kuberneteslive.KubernetesGitOpsApplicationFactKind
 	// FactKindPlatformResource identifies one Argo CD, Crossplane,
 	// Karpenter, or Grafana Operator platform custom resource fact: metadata,
 	// conditions (type, status, reason), and a typed summary, never a spec
 	// blob, Secret value, or dashboard JSON.
-	FactKindPlatformResource = corecollector.KubernetesPlatformResourceFactKind
+	FactKindPlatformResource = kuberneteslive.KubernetesPlatformResourceFactKind
 
 	// FactKindServiceAccount identifies one Kubernetes ServiceAccount fact.
-	FactKindServiceAccount = corecollector.KubernetesServiceAccountFactKind
+	FactKindServiceAccount = kuberneteslive.KubernetesServiceAccountFactKind
 	// FactKindRBACRole identifies one RBAC role fact.
-	FactKindRBACRole = corecollector.KubernetesRBACRoleFactKind
+	FactKindRBACRole = kuberneteslive.KubernetesRBACRoleFactKind
 	// FactKindRBACBinding identifies one RBAC binding fact.
-	FactKindRBACBinding = corecollector.KubernetesRBACBindingFactKind
+	FactKindRBACBinding = kuberneteslive.KubernetesRBACBindingFactKind
 	// FactKindWorkloadIdentityUse identifies one workload identity use fact.
-	FactKindWorkloadIdentityUse = corecollector.KubernetesWorkloadIdentityUseFactKind
+	FactKindWorkloadIdentityUse = kuberneteslive.KubernetesWorkloadIdentityUseFactKind
 	// FactKindGCPWorkloadIdentityBinding identifies one GCP workload identity
 	// binding fact.
-	FactKindGCPWorkloadIdentityBinding = corecollector.KubernetesGCPWorkloadIdentityBindingFactKind
+	FactKindGCPWorkloadIdentityBinding = kuberneteslive.KubernetesGCPWorkloadIdentityBindingFactKind
 	// FactKindServiceAccountTokenPosture identifies one ServiceAccount token
 	// posture fact.
-	FactKindServiceAccountTokenPosture = corecollector.KubernetesServiceAccountTokenPostureFactKind
+	FactKindServiceAccountTokenPosture = kuberneteslive.KubernetesServiceAccountTokenPostureFactKind
 	// FactKindEKSIRSAAnnotation identifies one EKS IRSA annotation fact.
-	FactKindEKSIRSAAnnotation = corecollector.EKSIRSAAnnotationFactKind
+	FactKindEKSIRSAAnnotation = kuberneteslive.EKSIRSAAnnotationFactKind
 	// FactKindEKSPodIdentityAssociation identifies one EKS pod identity
 	// association fact.
-	FactKindEKSPodIdentityAssociation = corecollector.EKSPodIdentityAssociationFactKind
+	FactKindEKSPodIdentityAssociation = kuberneteslive.EKSPodIdentityAssociationFactKind
 	// FactKindSecretsIAMCoverageWarning identifies one secrets/IAM coverage
 	// warning fact.
-	FactKindSecretsIAMCoverageWarning = corecollector.SecretsIAMCoverageWarningFactKind
+	FactKindSecretsIAMCoverageWarning = kuberneteslive.SecretsIAMCoverageWarningFactKind
 )
 
 // FactKinds returns every fact kind this collector may emit, in the order the

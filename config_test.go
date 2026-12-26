@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
 func liveScopeID(t *testing.T) string {
 	t.Helper()
-	scopeID, err := corecollector.ClusterScopeID("ops-qa-1")
+	scopeID, err := kuberneteslive.ClusterScopeID("ops-qa-1")
 	if err != nil {
 		t.Fatal(err)
 	}

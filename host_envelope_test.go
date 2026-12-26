@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -17,7 +17,7 @@ import (
 // handler uses, so the test pins the match rather than a hardcoded string.
 func liveEnvelopeClaim(t *testing.T) sdk.Claim {
 	t.Helper()
-	scopeID, err := corecollector.ClusterScopeID("ops-qa-1")
+	scopeID, err := kuberneteslive.ClusterScopeID("ops-qa-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func liveHostEnvelope() map[string]any {
 func TestResolveTargetAcceptsTopLevelLimitsEnvelope(t *testing.T) {
 	t.Parallel()
 
-	scopeID, err := corecollector.ClusterScopeID("ops-qa-1")
+	scopeID, err := kuberneteslive.ClusterScopeID("ops-qa-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestResolveTargetAcceptsTopLevelLimitsEnvelope(t *testing.T) {
 func TestResolveTargetIgnoresHostMintedKeys(t *testing.T) {
 	t.Parallel()
 
-	scopeID, err := corecollector.ClusterScopeID("ops-qa-1")
+	scopeID, err := kuberneteslive.ClusterScopeID("ops-qa-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestResolveTargetIgnoresHostMintedKeys(t *testing.T) {
 func TestResolveTargetRejectsUnknownEnvelopeKey(t *testing.T) {
 	t.Parallel()
 
-	scopeID, err := corecollector.ClusterScopeID("ops-qa-1")
+	scopeID, err := kuberneteslive.ClusterScopeID("ops-qa-1")
 	if err != nil {
 		t.Fatal(err)
 	}

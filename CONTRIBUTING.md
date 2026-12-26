@@ -5,10 +5,10 @@
 `make ci` is the whole local contract: it runs the `lint`, `test`, and
 `race` lane commands from `.github/workflows/ci.yml`, including the
 coverage floor. Run it before every push. The one external binary is
-`golangci-lint` at v2.12.2 (the version Eshu uses):
+`golangci-lint` at v2.13.0 (the version Eshu uses):
 
 ```bash
-go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.0
 ```
 
 ## CI lanes
@@ -21,7 +21,7 @@ skipped lanes stay skipped.
 |---|---|
 | Docs only (`README.md`, `LICENSE`, `CODEOWNERS`, `*.md`) | none |
 | Go sources, `go.mod`, `go.sum`, `.golangci.yml` | `lint`, `test`, `race`, `boundary`, `image`, `govulncheck` on deps |
-| Fixtures tests read (`collector/testdata/**`, `*.json`, `deploy/**`, `manifest.yaml`, `*.example.*`) | `test` only |
+| Fixtures tests read (`kuberneteslive/testdata/**`, `*.json`, `deploy/**`, `manifest.yaml`, `*.example.*`) | `test` only |
 | Shell scripts (`**/*.sh`) | `shell` only (plus `image` and security lanes, which have no per-lane switch in the shared workflow) |
 | `Dockerfile`, `.dockerignore` | `test`, `image` |
 | `.github/workflows/**` | `actionlint`, plus `lint`, `test`, `race`, `boundary`, `image` |

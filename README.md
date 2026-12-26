@@ -138,8 +138,8 @@ for core concepts, deployment, and MCP usage. Shortcuts for this repo:
 
 ## What is proven
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.2.0` and
-`github.com/eshu-hq/eshu-sdk/factschema v0.1.0`. Proof carried by the
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.3.0` and
+`github.com/eshu-hq/eshu-sdk/factschema v0.2.0`. Proof carried by the
 test suite includes full-harness conformance for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
 pack-schema conformance for all 27 emitted kinds, synthetic-fixture

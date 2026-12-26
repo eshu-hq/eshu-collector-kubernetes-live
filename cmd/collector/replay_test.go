@@ -54,7 +54,7 @@ func TestSeededBinaryStillServesClaim(t *testing.T) {
 	raw, err := json.Marshal(collector.Request{
 		ProtocolVersion: sdk.ProtocolVersionV1Alpha1, Claim: claim, Contract: collector.Contract(),
 		Config: map[string]any{
-			"cassette_file": "../../collector/testdata/replay-single-cluster.json",
+			"cassette_file": "../../kuberneteslive/testdata/replay-single-cluster.json",
 		},
 	})
 	if err != nil {
