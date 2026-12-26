@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdkconformance "github.com/eshu-hq/eshu-sdk/collector/conformance"
 	"github.com/eshu-hq/eshu-sdk/factschema/fixturepack"
 	"gopkg.in/yaml.v3"
@@ -69,8 +69,8 @@ func loadManifest(t *testing.T) sdkconformance.Manifest {
 func TestScopeKindAndSourceSystemMatchTheInTreeBaseline(t *testing.T) {
 	t.Parallel()
 
-	if corecollector.CollectorKind != "kubernetes_live" {
-		t.Fatalf("CollectorKind = %q, want kubernetes_live", corecollector.CollectorKind)
+	if kuberneteslive.CollectorKind != "kubernetes_live" {
+		t.Fatalf("CollectorKind = %q, want kubernetes_live", kuberneteslive.CollectorKind)
 	}
 	if CollectorKind != "kubernetes_live" || SourceSystem != "kubernetes_live" {
 		t.Fatalf("shim CollectorKind = %q SourceSystem = %q, want kubernetes_live", CollectorKind, SourceSystem)
@@ -81,7 +81,7 @@ func TestScopeKindAndSourceSystemMatchTheInTreeBaseline(t *testing.T) {
 
 	// The parity fixture pack pins the in-tree scope and source system
 	// verbatim; the shim must agree with it.
-	raw, err := os.ReadFile("collector/testdata/8859-parity-kubernetes-live.json")
+	raw, err := os.ReadFile("kuberneteslive/testdata/8859-parity-kubernetes-live.json")
 	if err != nil {
 		t.Fatal(err)
 	}

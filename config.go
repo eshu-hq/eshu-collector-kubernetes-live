@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
 // targetJSON is one Kubernetes cluster target in the activation config. It
@@ -148,29 +148,29 @@ func decodeCassetteRef(raw map[string]any) (cassetteRef, bool, error) {
 // defaults. Every target requires a scope match, including a lone target, so
 // a mismatched lone target is rejected at config decode instead of being
 // scanned.
-func resolveTarget(raw map[string]any, scopeID string) (corecollector.ClusterTarget, ResourceUse, error) {
+func resolveTarget(raw map[string]any, scopeID string) (kuberneteslive.ClusterTarget, ResourceUse, error) {
 	targets, topLimits, err := decodeTargets(raw)
 	if err != nil {
-		return corecollector.ClusterTarget{}, ResourceUse{}, err
+		return kuberneteslive.ClusterTarget{}, ResourceUse{}, err
 	}
 	if len(targets) == 0 {
-		return corecollector.ClusterTarget{}, ResourceUse{}, fmt.Errorf("collector configuration requires at least one target")
+		return kuberneteslive.ClusterTarget{}, ResourceUse{}, fmt.Errorf("collector configuration requires at least one target")
 	}
 
 	for i, target := range targets {
 		mapped, err := mapTarget(target)
 		if err != nil {
-			return corecollector.ClusterTarget{}, ResourceUse{}, fmt.Errorf("targets[%d]: %w", i, err)
+			return kuberneteslive.ClusterTarget{}, ResourceUse{}, fmt.Errorf("targets[%d]: %w", i, err)
 		}
 		scope, err := scopeIDFor(mapped)
 		if err != nil {
-			return corecollector.ClusterTarget{}, ResourceUse{}, fmt.Errorf("targets[%d]: %w", i, err)
+			return kuberneteslive.ClusterTarget{}, ResourceUse{}, fmt.Errorf("targets[%d]: %w", i, err)
 		}
 		if scope == scopeID {
 			return mapped, target.Limits.overlay(topLimits), nil
 		}
 	}
-	return corecollector.ClusterTarget{}, ResourceUse{}, fmt.Errorf("no configured target matches scope_id %q", scopeID)
+	return kuberneteslive.ClusterTarget{}, ResourceUse{}, fmt.Errorf("no configured target matches scope_id %q", scopeID)
 }
 
 // decodeTargets decodes the activation config into its cluster targets plus
@@ -258,8 +258,8 @@ func withoutHostKeys(raw map[string]any, keys ...string) map[string]any {
 }
 
 // scopeIDFor returns the durable scope ID for one mapped cluster target.
-func scopeIDFor(target corecollector.ClusterTarget) (string, error) {
-	return corecollector.ClusterScopeID(target.ClusterID)
+func scopeIDFor(target kuberneteslive.ClusterTarget) (string, error) {
+	return kuberneteslive.ClusterScopeID(target.ClusterID)
 }
 
 // fencingToken parses the claim fencing token. Empty stays zero; anything
@@ -277,21 +277,21 @@ func fencingToken(raw string) (int64, error) {
 	return token, nil
 }
 
-func mapTarget(target targetJSON) (corecollector.ClusterTarget, error) {
+func mapTarget(target targetJSON) (kuberneteslive.ClusterTarget, error) {
 	clusterID := strings.TrimSpace(target.ClusterID)
 	if clusterID == "" {
-		return corecollector.ClusterTarget{}, fmt.Errorf("cluster_id is required")
+		return kuberneteslive.ClusterTarget{}, fmt.Errorf("cluster_id is required")
 	}
 	// The host validator requires a source URI on every fact; fail fast on a
 	// blank one instead of emitting facts the host must reject.
 	if strings.TrimSpace(target.SourceURI) == "" {
-		return corecollector.ClusterTarget{}, fmt.Errorf("source_uri is required")
+		return kuberneteslive.ClusterTarget{}, fmt.Errorf("source_uri is required")
 	}
 	awsTarget, eksTarget, err := mapEKS(target)
 	if err != nil {
-		return corecollector.ClusterTarget{}, err
+		return kuberneteslive.ClusterTarget{}, err
 	}
-	return corecollector.ClusterTarget{
+	return kuberneteslive.ClusterTarget{
 		ClusterID:       clusterID,
 		DisplayName:     strings.TrimSpace(target.DisplayName),
 		Provider:        strings.TrimSpace(target.Provider),
@@ -312,7 +312,7 @@ func mapTarget(target targetJSON) (corecollector.ClusterTarget, error) {
 // the cluster, and aws without eks has no cluster to read. Rejections name
 // the config path, never the offending value, because an operator value can
 // be a pasted credential.
-func mapEKS(target targetJSON) (*corecollector.AWSTarget, *corecollector.EKSTarget, error) {
+func mapEKS(target targetJSON) (*kuberneteslive.AWSTarget, *kuberneteslive.EKSTarget, error) {
 	if target.AWS == nil && target.EKS == nil {
 		return nil, nil, nil
 	}
@@ -334,14 +334,14 @@ func mapEKS(target targetJSON) (*corecollector.AWSTarget, *corecollector.EKSTarg
 	if err != nil {
 		return nil, nil, err
 	}
-	return &corecollector.AWSTarget{Region: region, AssumeRole: assume},
-		&corecollector.EKSTarget{ClusterName: clusterName}, nil
+	return &kuberneteslive.AWSTarget{Region: region, AssumeRole: assume},
+		&kuberneteslive.EKSTarget{ClusterName: clusterName}, nil
 }
 
 // mapAssumeRole validates the optional central assume-role block with the AWS
 // cloud collector's rules: only central_assume_role, only an IAM role ARN
 // with a non-empty role name, and a required external ID.
-func mapAssumeRole(raw *assumeRoleJSON) (*corecollector.AWSAssumeRole, error) {
+func mapAssumeRole(raw *assumeRoleJSON) (*kuberneteslive.AWSAssumeRole, error) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -357,7 +357,7 @@ func mapAssumeRole(raw *assumeRoleJSON) (*corecollector.AWSAssumeRole, error) {
 	if externalID == "" {
 		return nil, fmt.Errorf("aws.assume_role.external_id is required")
 	}
-	return &corecollector.AWSAssumeRole{Mode: raw.Mode, RoleARN: roleARN, ExternalID: externalID}, nil
+	return &kuberneteslive.AWSAssumeRole{Mode: raw.Mode, RoleARN: roleARN, ExternalID: externalID}, nil
 }
 
 // decodeReason keeps a JSON decode failure to its reason without echoing

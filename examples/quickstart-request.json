@@ -266,6 +266,6 @@
     ]
   },
   "config": {
-    "cassette_file": "collector/testdata/replay-single-cluster.json"
+    "cassette_file": "kuberneteslive/testdata/replay-single-cluster.json"
   }
 }

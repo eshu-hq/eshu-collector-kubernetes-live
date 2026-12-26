@@ -20,7 +20,7 @@ import (
 // github.com/eshu-hq/eshu-sdk, a different prefix) and no cross-collector
 // implementation imports. Only the published SDK modules, OpenTelemetry
 // (spans the emission core already carries), yaml for the manifest shape
-// tests, and client-go restricted to the collector/clientgo adapter are
+// tests, and client-go restricted to the kuberneteslive/clientgo adapter are
 // allowed besides the standard library. The self-import prefix is derived
 // from go.mod so renaming the module can never desync this allowlist.
 func TestImportBoundaryRejectsCoreAndCrossCollectorImports(t *testing.T) {
@@ -39,7 +39,7 @@ func TestImportBoundaryRejectsCoreAndCrossCollectorImports(t *testing.T) {
 // libraries: the live backend adapter behind the ClientFactory seam. Every
 // other package stays backend-neutral and unit-testable with fakes, so a
 // client-go import outside this directory is a layering violation.
-const clientgoDir = "collector/clientgo"
+const clientgoDir = "kuberneteslive/clientgo"
 
 // clientgoImportPrefixes are the Kubernetes client libraries and the AWS SDK
 // v2 (and its smithy transport) the adapter may use and nothing else may. The
@@ -148,4 +148,96 @@ func modulePath(t *testing.T) string {
 	}
 	t.Fatal("go.mod has no module line")
 	return ""
+}
+
+// TestNoDuplicateNonMainPackageNames proves no two directories declare the
+// same non-main Go package name (for example a duplicate package collector
+// split between the module root and an internal subpackage).
+func TestNoDuplicateNonMainPackageNames(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]string{}
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if path == ".git" || path == "testdata" || strings.HasSuffix(path, "/testdata") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, src, parser.PackageClauseOnly)
+		if err != nil {
+			return err
+		}
+		name := file.Name.Name
+		if name == "main" || strings.HasSuffix(name, "_test") {
+			return nil
+		}
+		dir := filepath.Dir(path)
+		if prev, ok := seen[name]; ok && prev != dir {
+			t.Errorf("duplicate package %q in %q and %q", name, prev, dir)
+		} else {
+			seen[name] = dir
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("WalkDir() error = %v", err)
+	}
+}
+
+// TestEveryPackageHasDocGo proves every Go package directory carries a doc.go
+// with the MIT SPDX header and a package doc comment.
+func TestEveryPackageHasDocGo(t *testing.T) {
+	t.Parallel()
+
+	pkgDirs := map[string]bool{}
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if path == ".git" || path == "testdata" || strings.HasSuffix(path, "/testdata") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		pkgDirs[filepath.Dir(path)] = true
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("WalkDir() error = %v", err)
+	}
+	for dir := range pkgDirs {
+		docPath := filepath.Join(dir, "doc.go")
+		raw, err := os.ReadFile(docPath)
+		if err != nil {
+			t.Errorf("package directory %q is missing doc.go: %v", dir, err)
+			continue
+		}
+		text := string(raw)
+		if !strings.Contains(text, "SPDX-License-Identifier: MIT") {
+			t.Errorf("%s is missing MIT SPDX license header", docPath)
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), docPath, raw, parser.PackageClauseOnly|parser.ParseComments)
+		if err != nil {
+			t.Errorf("parse %s: %v", docPath, err)
+			continue
+		}
+		if file.Doc == nil || strings.TrimSpace(file.Doc.Text()) == "" {
+			t.Errorf("%s has no package doc comment", docPath)
+		}
+	}
 }

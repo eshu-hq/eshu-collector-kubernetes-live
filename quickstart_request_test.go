@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -44,7 +44,7 @@ func quickstartRequest() Request {
 			ConfigHandle:  "component-config:kubernetes-live",
 		},
 		Contract: Contract(),
-		Config:   map[string]any{"cassette_file": "collector/testdata/replay-single-cluster.json"},
+		Config:   map[string]any{"cassette_file": "kuberneteslive/testdata/replay-single-cluster.json"},
 	}
 }
 
@@ -92,7 +92,7 @@ func TestQuickstartRequestFixtureServesFromCassette(t *testing.T) {
 		gotKinds = append(gotKinds, fact.Kind)
 	}
 	sort.Strings(gotKinds)
-	wantKinds := []string{corecollector.KubernetesPodTemplateFactKind, corecollector.KubernetesRelationshipFactKind}
+	wantKinds := []string{kuberneteslive.KubernetesPodTemplateFactKind, kuberneteslive.KubernetesRelationshipFactKind}
 	sort.Strings(wantKinds)
 	if len(result.Facts) != 2 || !slices.Equal(gotKinds, wantKinds) {
 		t.Fatalf("quickstart fact kinds = %v (%d facts), want %v", gotKinds, len(result.Facts), wantKinds)

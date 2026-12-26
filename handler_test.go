@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -18,121 +18,121 @@ import (
 // without a live backend.
 type stubLiveClient struct {
 	pingErr      error
-	namespaces   []corecollector.ObjectMeta
+	namespaces   []kuberneteslive.ObjectMeta
 	namespacesEr error
 }
 
 func (s *stubLiveClient) PingReadOnly(context.Context) error { return s.pingErr }
 
-func (s *stubLiveClient) ListNamespaces(context.Context) (corecollector.ListResult[corecollector.ObjectMeta], error) {
+func (s *stubLiveClient) ListNamespaces(context.Context) (kuberneteslive.ListResult[kuberneteslive.ObjectMeta], error) {
 	if s.namespacesEr != nil {
-		return corecollector.ListResult[corecollector.ObjectMeta]{}, s.namespacesEr
+		return kuberneteslive.ListResult[kuberneteslive.ObjectMeta]{}, s.namespacesEr
 	}
-	return corecollector.ListResult[corecollector.ObjectMeta]{Items: append([]corecollector.ObjectMeta(nil), s.namespaces...)}, nil
+	return kuberneteslive.ListResult[kuberneteslive.ObjectMeta]{Items: append([]kuberneteslive.ObjectMeta(nil), s.namespaces...)}, nil
 }
 
-func emptyList[T any]() corecollector.ListResult[T] {
-	return corecollector.ListResult[T]{}
+func emptyList[T any]() kuberneteslive.ListResult[T] {
+	return kuberneteslive.ListResult[T]{}
 }
 
-func (s *stubLiveClient) ListPods(context.Context) (corecollector.ListResult[corecollector.WorkloadObject], error) {
-	return emptyList[corecollector.WorkloadObject](), nil
+func (s *stubLiveClient) ListPods(context.Context) (kuberneteslive.ListResult[kuberneteslive.WorkloadObject], error) {
+	return emptyList[kuberneteslive.WorkloadObject](), nil
 }
 
-func (s *stubLiveClient) ListDeployments(context.Context) (corecollector.ListResult[corecollector.WorkloadObject], error) {
-	return emptyList[corecollector.WorkloadObject](), nil
+func (s *stubLiveClient) ListDeployments(context.Context) (kuberneteslive.ListResult[kuberneteslive.WorkloadObject], error) {
+	return emptyList[kuberneteslive.WorkloadObject](), nil
 }
 
-func (s *stubLiveClient) ListReplicaSets(context.Context) (corecollector.ListResult[corecollector.WorkloadObject], error) {
-	return emptyList[corecollector.WorkloadObject](), nil
+func (s *stubLiveClient) ListReplicaSets(context.Context) (kuberneteslive.ListResult[kuberneteslive.WorkloadObject], error) {
+	return emptyList[kuberneteslive.WorkloadObject](), nil
 }
 
-func (s *stubLiveClient) ListStatefulSets(context.Context) (corecollector.ListResult[corecollector.WorkloadObject], error) {
-	return emptyList[corecollector.WorkloadObject](), nil
+func (s *stubLiveClient) ListStatefulSets(context.Context) (kuberneteslive.ListResult[kuberneteslive.WorkloadObject], error) {
+	return emptyList[kuberneteslive.WorkloadObject](), nil
 }
 
-func (s *stubLiveClient) ListDaemonSets(context.Context) (corecollector.ListResult[corecollector.WorkloadObject], error) {
-	return emptyList[corecollector.WorkloadObject](), nil
+func (s *stubLiveClient) ListDaemonSets(context.Context) (kuberneteslive.ListResult[kuberneteslive.WorkloadObject], error) {
+	return emptyList[kuberneteslive.WorkloadObject](), nil
 }
 
-func (s *stubLiveClient) ListJobs(context.Context) (corecollector.ListResult[corecollector.WorkloadObject], error) {
-	return emptyList[corecollector.WorkloadObject](), nil
+func (s *stubLiveClient) ListJobs(context.Context) (kuberneteslive.ListResult[kuberneteslive.WorkloadObject], error) {
+	return emptyList[kuberneteslive.WorkloadObject](), nil
 }
 
-func (s *stubLiveClient) ListCronJobs(context.Context) (corecollector.ListResult[corecollector.WorkloadObject], error) {
-	return emptyList[corecollector.WorkloadObject](), nil
+func (s *stubLiveClient) ListCronJobs(context.Context) (kuberneteslive.ListResult[kuberneteslive.WorkloadObject], error) {
+	return emptyList[kuberneteslive.WorkloadObject](), nil
 }
 
-func (s *stubLiveClient) ListServices(context.Context) (corecollector.ListResult[corecollector.ServiceObject], error) {
-	return emptyList[corecollector.ServiceObject](), nil
+func (s *stubLiveClient) ListServices(context.Context) (kuberneteslive.ListResult[kuberneteslive.ServiceObject], error) {
+	return emptyList[kuberneteslive.ServiceObject](), nil
 }
 
-func (s *stubLiveClient) ListIngresses(context.Context) (corecollector.ListResult[corecollector.IngressObject], error) {
-	return emptyList[corecollector.IngressObject](), nil
+func (s *stubLiveClient) ListIngresses(context.Context) (kuberneteslive.ListResult[kuberneteslive.IngressObject], error) {
+	return emptyList[kuberneteslive.IngressObject](), nil
 }
 
-func (s *stubLiveClient) ListServiceAccounts(context.Context) (corecollector.ListResult[corecollector.ServiceAccountObject], error) {
-	return emptyList[corecollector.ServiceAccountObject](), nil
+func (s *stubLiveClient) ListServiceAccounts(context.Context) (kuberneteslive.ListResult[kuberneteslive.ServiceAccountObject], error) {
+	return emptyList[kuberneteslive.ServiceAccountObject](), nil
 }
 
-func (s *stubLiveClient) ListRoles(context.Context) (corecollector.ListResult[corecollector.RBACRoleObject], error) {
-	return emptyList[corecollector.RBACRoleObject](), nil
+func (s *stubLiveClient) ListRoles(context.Context) (kuberneteslive.ListResult[kuberneteslive.RBACRoleObject], error) {
+	return emptyList[kuberneteslive.RBACRoleObject](), nil
 }
 
-func (s *stubLiveClient) ListClusterRoles(context.Context) (corecollector.ListResult[corecollector.RBACRoleObject], error) {
-	return emptyList[corecollector.RBACRoleObject](), nil
+func (s *stubLiveClient) ListClusterRoles(context.Context) (kuberneteslive.ListResult[kuberneteslive.RBACRoleObject], error) {
+	return emptyList[kuberneteslive.RBACRoleObject](), nil
 }
 
-func (s *stubLiveClient) ListRoleBindings(context.Context) (corecollector.ListResult[corecollector.RBACBindingObject], error) {
-	return emptyList[corecollector.RBACBindingObject](), nil
+func (s *stubLiveClient) ListRoleBindings(context.Context) (kuberneteslive.ListResult[kuberneteslive.RBACBindingObject], error) {
+	return emptyList[kuberneteslive.RBACBindingObject](), nil
 }
 
-func (s *stubLiveClient) ListClusterRoleBindings(context.Context) (corecollector.ListResult[corecollector.RBACBindingObject], error) {
-	return emptyList[corecollector.RBACBindingObject](), nil
+func (s *stubLiveClient) ListClusterRoleBindings(context.Context) (kuberneteslive.ListResult[kuberneteslive.RBACBindingObject], error) {
+	return emptyList[kuberneteslive.RBACBindingObject](), nil
 }
 
-func (s *stubLiveClient) ListNodes(context.Context) (corecollector.ListResult[corecollector.NodeObject], error) {
-	return emptyList[corecollector.NodeObject](), nil
+func (s *stubLiveClient) ListNodes(context.Context) (kuberneteslive.ListResult[kuberneteslive.NodeObject], error) {
+	return emptyList[kuberneteslive.NodeObject](), nil
 }
 
-func (s *stubLiveClient) ListPersistentVolumeClaims(context.Context) (corecollector.ListResult[corecollector.PersistentVolumeClaimObject], error) {
-	return emptyList[corecollector.PersistentVolumeClaimObject](), nil
+func (s *stubLiveClient) ListPersistentVolumeClaims(context.Context) (kuberneteslive.ListResult[kuberneteslive.PersistentVolumeClaimObject], error) {
+	return emptyList[kuberneteslive.PersistentVolumeClaimObject](), nil
 }
 
-func (s *stubLiveClient) ListPersistentVolumes(context.Context) (corecollector.ListResult[corecollector.PersistentVolumeObject], error) {
-	return emptyList[corecollector.PersistentVolumeObject](), nil
+func (s *stubLiveClient) ListPersistentVolumes(context.Context) (kuberneteslive.ListResult[kuberneteslive.PersistentVolumeObject], error) {
+	return emptyList[kuberneteslive.PersistentVolumeObject](), nil
 }
 
-func (s *stubLiveClient) ListConfigMaps(context.Context) (corecollector.ListResult[corecollector.ConfigMapObject], error) {
-	return emptyList[corecollector.ConfigMapObject](), nil
+func (s *stubLiveClient) ListConfigMaps(context.Context) (kuberneteslive.ListResult[kuberneteslive.ConfigMapObject], error) {
+	return emptyList[kuberneteslive.ConfigMapObject](), nil
 }
 
-func (s *stubLiveClient) ListNetworkPolicies(context.Context) (corecollector.ListResult[corecollector.NetworkPolicyObject], error) {
-	return emptyList[corecollector.NetworkPolicyObject](), nil
+func (s *stubLiveClient) ListNetworkPolicies(context.Context) (kuberneteslive.ListResult[kuberneteslive.NetworkPolicyObject], error) {
+	return emptyList[kuberneteslive.NetworkPolicyObject](), nil
 }
 
-func (s *stubLiveClient) ListHorizontalPodAutoscalers(context.Context) (corecollector.ListResult[corecollector.HPAObject], error) {
-	return emptyList[corecollector.HPAObject](), nil
+func (s *stubLiveClient) ListHorizontalPodAutoscalers(context.Context) (kuberneteslive.ListResult[kuberneteslive.HPAObject], error) {
+	return emptyList[kuberneteslive.HPAObject](), nil
 }
 
-func (s *stubLiveClient) ListPodDisruptionBudgets(context.Context) (corecollector.ListResult[corecollector.PDBObject], error) {
-	return emptyList[corecollector.PDBObject](), nil
+func (s *stubLiveClient) ListPodDisruptionBudgets(context.Context) (kuberneteslive.ListResult[kuberneteslive.PDBObject], error) {
+	return emptyList[kuberneteslive.PDBObject](), nil
 }
 
-func (s *stubLiveClient) ListOptionalResources(context.Context) (corecollector.OptionalResources, error) {
-	return corecollector.OptionalResources{}, nil
+func (s *stubLiveClient) ListOptionalResources(context.Context) (kuberneteslive.OptionalResources, error) {
+	return kuberneteslive.OptionalResources{}, nil
 }
 
 // emptyLiveClientFactory is the no-cluster backend behind the envelope
 // acceptance tests: it implements the client seam with no data.
 type emptyLiveClientFactory struct{}
 
-func (emptyLiveClientFactory) Client(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
+func (emptyLiveClientFactory) Client(context.Context, kuberneteslive.ClusterTarget) (kuberneteslive.Client, error) {
 	return &stubLiveClient{}, nil
 }
 
-func cannedNamespace() corecollector.ObjectMeta {
-	return corecollector.ObjectMeta{
+func cannedNamespace() kuberneteslive.ObjectMeta {
+	return kuberneteslive.ObjectMeta{
 		Version:  "v1",
 		Resource: "namespaces",
 		Name:     "default",
@@ -141,7 +141,7 @@ func cannedNamespace() corecollector.ObjectMeta {
 }
 
 func handlerClaim() sdk.Claim {
-	scopeID, err := corecollector.ClusterScopeID("ops-qa-1")
+	scopeID, err := kuberneteslive.ClusterScopeID("ops-qa-1")
 	if err != nil {
 		panic(err)
 	}
@@ -168,9 +168,9 @@ func handlerTargetConfig() map[string]any {
 	}
 }
 
-func handlerWith(client corecollector.Client) Handler {
+func handlerWith(client kuberneteslive.Client) Handler {
 	return Handler{
-		ClientFactory: corecollector.ClientFactoryFunc(func(context.Context, corecollector.ClusterTarget) (corecollector.Client, error) {
+		ClientFactory: kuberneteslive.ClientFactoryFunc(func(context.Context, kuberneteslive.ClusterTarget) (kuberneteslive.Client, error) {
 			return client, nil
 		}),
 	}
@@ -183,7 +183,7 @@ func TestHandleServesAClaimComplete(t *testing.T) {
 	t.Parallel()
 
 	claim := handlerClaim()
-	handler := handlerWith(&stubLiveClient{namespaces: []corecollector.ObjectMeta{cannedNamespace()}})
+	handler := handlerWith(&stubLiveClient{namespaces: []kuberneteslive.ObjectMeta{cannedNamespace()}})
 	result, err := handler.Handle(context.Background(), Request{
 		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
 		Claim:           claim,

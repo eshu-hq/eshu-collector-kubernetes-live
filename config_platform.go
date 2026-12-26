@@ -4,7 +4,7 @@
 package collector
 
 import (
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
 // platformResourcesJSON is the optional platform_resources block of a
@@ -30,10 +30,10 @@ func (p *platformResourcesJSON) disabled() []string {
 		family string
 		on     *bool
 	}{
-		{corecollector.PlatformFamilyArgoCD, p.ArgoCD},
-		{corecollector.PlatformFamilyCrossplane, p.Crossplane},
-		{corecollector.PlatformFamilyGrafana, p.Grafana},
-		{corecollector.PlatformFamilyKarpenter, p.Karpenter},
+		{kuberneteslive.PlatformFamilyArgoCD, p.ArgoCD},
+		{kuberneteslive.PlatformFamilyCrossplane, p.Crossplane},
+		{kuberneteslive.PlatformFamilyGrafana, p.Grafana},
+		{kuberneteslive.PlatformFamilyKarpenter, p.Karpenter},
 	} {
 		if member.on != nil && !*member.on {
 			out = append(out, member.family)

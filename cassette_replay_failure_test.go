@@ -34,7 +34,7 @@ func replayFailureClaim() sdk.Claim {
 }
 
 func replayFailureConfig() map[string]any {
-	return map[string]any{"cassette_file": "collector/testdata/replay-single-cluster.json"}
+	return map[string]any{"cassette_file": "kuberneteslive/testdata/replay-single-cluster.json"}
 }
 
 // requireReplayTerminal fails the test unless Handle ends terminal with the
@@ -71,7 +71,7 @@ func TestHandleReplayRejectsBadCassetteRef(t *testing.T) {
 
 	cases := map[string]map[string]any{
 		"mixed cassette and live keys": {
-			"cassette_file": "collector/testdata/replay-single-cluster.json",
+			"cassette_file": "kuberneteslive/testdata/replay-single-cluster.json",
 			"cluster_id":    "ops-qa-1",
 			"source_uri":    "https://kubernetes.default.svc",
 		},
@@ -127,7 +127,7 @@ func TestHandleReplayFailsClosedOnMissingFile(t *testing.T) {
 	t.Parallel()
 
 	requireReplayTerminal(t, "missing file",
-		map[string]any{"cassette_file": "collector/testdata/does-not-exist.json"},
+		map[string]any{"cassette_file": "kuberneteslive/testdata/does-not-exist.json"},
 		replayFailureClaim(), FailureInvalidConfig)
 }
 

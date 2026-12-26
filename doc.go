@@ -18,7 +18,7 @@
 //
 // Boundary: this package imports only the published SDK modules
 // (eshu-sdk/collector, eshu-sdk/factschema), the in-repo emission core in
-// collector/, the standard library, and yaml for the manifest shape tests. It
+// kuberneteslive/, the standard library, and yaml for the manifest shape tests. It
 // never imports go/internal, another collector implementation, or any core
 // Postgres, graph, queue, or lease handle; the import-boundary test enforces
 // this. The host, not this package, validates the result and owns claims and

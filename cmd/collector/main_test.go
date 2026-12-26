@@ -17,7 +17,7 @@ import (
 	"time"
 
 	collector "github.com/eshu-hq/eshu-collector-kubernetes-live"
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -39,7 +39,7 @@ func TestMainExitsNonZeroOnBadArguments(t *testing.T) {
 
 func liveClaim(t *testing.T) sdk.Claim {
 	t.Helper()
-	scopeID, err := corecollector.ClusterScopeID("ops-qa-1")
+	scopeID, err := kuberneteslive.ClusterScopeID("ops-qa-1")
 	if err != nil {
 		t.Fatal(err)
 	}

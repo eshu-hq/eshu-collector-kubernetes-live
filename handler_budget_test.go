@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	corecollector "github.com/eshu-hq/eshu-collector-kubernetes-live/collector"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 func TestCountWarningsCountsBothWarningKinds(t *testing.T) {
 	t.Parallel()
 
-	envelopes := []corecollector.Envelope{
+	envelopes := []kuberneteslive.Envelope{
 		{FactKind: FactKindWarning},
 		{FactKind: "kubernetes_live.namespace"},
 		{FactKind: FactKindWarning},
@@ -101,9 +101,9 @@ func TestHandlerClockDefaultsToWallTime(t *testing.T) {
 	}
 }
 
-func completeTestSnapshot() corecollector.CollectedSnapshot {
-	return corecollector.CollectedSnapshot{
-		Envelopes: []corecollector.Envelope{
+func completeTestSnapshot() kuberneteslive.CollectedSnapshot {
+	return kuberneteslive.CollectedSnapshot{
+		Envelopes: []kuberneteslive.Envelope{
 			{FactKind: "kubernetes_live.namespace", Payload: map[string]any{"k": "v"}},
 			{FactKind: "kubernetes_live.namespace", Payload: map[string]any{"k": "v"}},
 		},
