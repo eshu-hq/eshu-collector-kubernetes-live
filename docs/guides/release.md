@@ -14,9 +14,9 @@ conformance for `kubernetes_live.*` facts including `pod_template`
 for all 27 emitted kinds, synthetic-fixture conformance for
 `k8s_rbac_role`, `k8s_rbac_binding`, and
 `eks_pod_identity_association`, and full-harness conformance plus a
-redaction canary for the ten object kinds added in #39, the three
-optional-CRD kinds added in #40, and the platform resource kind added
-in #48.
+redaction canary across the ten core Kubernetes object kinds, the
+three optional-CRD kinds (`external_secret`, `gateway_route`, and
+`gitops_application`), and the `platform_resource` kind.
 
 Releases: push a `v*` tag that matches `metadata.version` in
 [manifest.yaml](../../manifest.yaml) on the protected `main` head;

@@ -2,10 +2,13 @@
 
 In a nutshell: this collector reads live Kubernetes cluster
 metadata and hands Eshu evidence about workloads, namespaces,
-service accounts, and access rules in one cluster. Eshu can then
-answer what is running where and which identities those workloads
-use. The collector only collects and returns evidence; it doesn't
-store anything itself and never changes the cluster.
+service accounts, and access rules in one cluster. In Eshu's
+context graph and supply-chain story, this collector supplies the
+live cluster evidence (running workloads, container image digests,
+GitOps sources, and RBAC or cloud identities) that Eshu links back
+to repositories, dependencies, and cloud infrastructure. The
+collector only collects and returns evidence; it doesn't store
+anything itself and never changes the cluster.
 
 ```mermaid
 flowchart LR
@@ -96,20 +99,26 @@ never falls back to either.
 | `seed --dest DIR` | Write the binary and `manifest.yaml` into `DIR` |
 | `seed --image-ref REF` | Stamp a digest-pinned image reference into the seeded manifest |
 
-## Read-only RBAC
+## Required permissions (read-only RBAC)
 
-The collector only issues `list` calls, never `get`, `watch`, or a write
-verb, and it never reads Secrets. Apply
-[deploy/rbac-readonly.yaml](deploy/rbac-readonly.yaml) for a ready-made
-read-only `ClusterRole`, `ClusterRoleBinding`, and `ServiceAccount`. The
-[RBAC reference](docs/reference/kubernetes-readonly-rbac.md) explains every
-rule, the optional Crossplane grant, and the AWS permissions an Amazon EKS
-target needs (`eks:DescribeCluster`, plus `sts:AssumeRole` for a cross-account
-role).
+The collector only issues `list` calls on cluster resources (plus `get` on
+`/api`, `/api/*`, `/apis`, and `/apis/*` for API discovery). It never calls
+`get` on objects, `watch`, or any write verb, and it never calls the Secrets
+API. Apply [deploy/rbac-readonly.yaml](deploy/rbac-readonly.yaml) for a
+ready-made read-only `ClusterRole`, `ClusterRoleBinding`, and
+`ServiceAccount`. For Amazon EKS targets, the collector's AWS identity also
+needs `eks:DescribeCluster` on the target cluster (plus `sts:AssumeRole`
+when using `config.aws.assume_role`). The
+[RBAC reference](docs/reference/kubernetes-readonly-rbac.md) documents every
+rule, what `list` returns vs. what the collector keeps, and the optional
+Crossplane grant in
+[deploy/rbac-crossplane-dynamic.yaml](deploy/rbac-crossplane-dynamic.yaml).
 
 ## Documentation
 
-Start at the [docs index](docs/README.md). Shortcuts people use most:
+Start at the [docs index](docs/README.md) for this collector, or head back
+to the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)
+for core concepts, deployment, and MCP usage. Shortcuts for this repo:
 
 | Page | What you'll find there |
 |---|---|
@@ -121,11 +130,11 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 
 ## Related repos
 
-- [eshu](https://github.com/eshu-hq/eshu), Eshu core
+- [eshu](https://github.com/eshu-hq/eshu), Eshu core and [central documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)
 - [eshu-sdk](https://github.com/eshu-hq/eshu-sdk), collector and fact-schema contracts
 - [Collector authoring guide](https://github.com/eshu-hq/eshu/blob/main/docs/public/guides/collector-authoring.md) and [SDK wiring guide](https://github.com/eshu-hq/eshu-sdk/blob/main/docs/guides/wire-up-a-collector.md), the protocol and wiring this collector follows
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy), deployment charts and activations
-- [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
+- [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 ## What is proven
 
@@ -136,12 +145,12 @@ including `pod_template` (`TestExtractedPayloadsPassConformance`),
 pack-schema conformance for all 27 emitted kinds, synthetic-fixture
 conformance for `k8s_rbac_role`, `k8s_rbac_binding`, and
 `eks_pod_identity_association`, and full-harness conformance plus a
-redaction canary for the ten object kinds added in #39, the three
-optional-CRD kinds added in #40, and the platform resource kind added
-in #48
-(`TestNewObjectKindsPassConformance`, `TestRedactionCanaryNeverLeaks`). In a pod template,
-`containers.env_from_secret` is only a yes/no flag that a container
-references secret-backed environment; it never carries a value.
+redaction canary across the ten core Kubernetes object kinds, the three
+optional-CRD kinds (`external_secret`, `gateway_route`, and
+`gitops_application`), and the `platform_resource` kind
+(`TestNewObjectKindsPassConformance`, `TestRedactionCanaryNeverLeaks`). In
+a pod template, `containers.env_from_secret` is only a yes/no flag that a
+container references secret-backed environment; it never carries a value.
 
 ## Development
 
