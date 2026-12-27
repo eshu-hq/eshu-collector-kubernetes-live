@@ -157,17 +157,64 @@ func hostCursorFromWire(t *testing.T, cursor map[string]any, updatedAt time.Time
 	if cursor == nil {
 		t.Fatal("no wire cursor to round-trip")
 	}
+	return applyWireCursorToHost(t, nil, cursor, updatedAt)
+}
+
+// applyWireCursorToHost models core Eshu's collector_scope_cursors persistence
+// across claims: nil or hold=true leaves the prior stored cursor untouched,
+// while any non-hold advance replaces the stored cursor fields with the
+// emitted update and bumps cas_version and updated_at.
+func applyWireCursorToHost(t *testing.T, prev, wire map[string]any, updatedAt time.Time) map[string]any {
+	t.Helper()
+	if wire == nil {
+		return prev
+	}
+	if hold, _ := wire["hold"].(bool); hold {
+		return prev
+	}
+	nextVersion := float64(1)
+	if prev != nil {
+		if v, ok := prev["cas_version"].(float64); ok {
+			nextVersion = v + 1
+		}
+	}
 	host := map[string]any{
-		"cas_version": float64(1),
+		"cas_version": nextVersion,
 		"updated_at":  updatedAt.UTC().Format(time.RFC3339),
 	}
-	if value, ok := cursor["cursor_value"]; ok {
-		host["cursor_value"] = value
-	}
-	if meta, ok := cursor["metadata"]; ok {
-		host["metadata"] = meta
+	for _, key := range []string{"cursor_value", "etag", "serial", "watermark_at", "metadata"} {
+		if value, ok := wire[key]; ok {
+			host[key] = value
+		}
 	}
 	return host
+}
+
+// assertUnconfirmedSentinel asserts that run emitted the bare unconfirmed
+// sentinel advance (hold=false and etag/serial/watermark_at/metadata omitted)
+// on both the Go update and the encoded wire JSON.
+func assertUnconfirmedSentinel(t *testing.T, run cursorRun) {
+	t.Helper()
+	if run.update == nil {
+		t.Fatal("update = nil, want unconfirmed sentinel")
+	}
+	if err := scopecursor.ValidateUpdate(run.update); err != nil {
+		t.Fatalf("ValidateUpdate(sentinel) error = %v", err)
+	}
+	if run.update.Hold || run.update.CursorValue != cursorUnconfirmedSentinel ||
+		run.update.ETag != "" || run.update.Serial != "" ||
+		run.update.WatermarkAt != "" || len(run.update.Metadata) != 0 {
+		t.Fatalf("update = %+v, want bare unconfirmed sentinel", run.update)
+	}
+	cursor := run.wireCursor(t)
+	if len(cursor) != 1 || cursor["cursor_value"] != cursorUnconfirmedSentinel {
+		t.Fatalf("cursor = %v, want exactly {\"cursor_value\":%q}", cursor, cursorUnconfirmedSentinel)
+	}
+	for _, forbidden := range []string{"hold", "etag", "serial", "watermark_at", "metadata"} {
+		if _, present := cursor[forbidden]; present {
+			t.Fatalf("unconfirmed sentinel wire cursor carried %q: %v", forbidden, cursor)
+		}
+	}
 }
 
 // guardedCursor builds a host cursor carrying the given digest and guard

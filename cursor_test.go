@@ -222,11 +222,12 @@ func TestCursorGuardAndBackstopForceFullEmit(t *testing.T) {
 	}
 }
 
-// TestCursorDegradedScanHolds proves a partial snapshot and a complete
-// snapshot carrying warning facts both emit an explicit hold, even when the
-// host cursor would otherwise match, so a degraded scan never confirms or
-// advances the cursor.
-func TestCursorDegradedScanHolds(t *testing.T) {
+// TestCursorDegradedScanAdvancesToUnconfirmedSentinel proves a partial
+// snapshot and a complete snapshot carrying warning facts both keep every fact
+// and emit the bare unconfirmed sentinel advance (never hold:true and never
+// unchanged), even when the stored cursor matches the degraded digest or holds
+// a prior sentinel.
+func TestCursorDegradedScanAdvancesToUnconfirmedSentinel(t *testing.T) {
 	t.Parallel()
 
 	partial := newCursorClient(cursorDeployment("web", "img:1"))
@@ -254,28 +255,148 @@ func TestCursorDegradedScanHolds(t *testing.T) {
 			if first.result.State != tc.wantState {
 				t.Fatalf("State = %q, want %q", first.result.State, tc.wantState)
 			}
-			assertDecisions(t, first, "held")
-			assertHold(t, first)
+			assertDecisions(t, first, "advanced:unconfirmed")
+			assertUnconfirmedSentinel(t, first)
 
 			// A guard-matching cursor equal to the degraded digest must still
-			// hold: the snapshot is not full evidence.
+			// commit in full and emit the unconfirmed sentinel.
 			fingerprint := liveConfigFingerprint(handlerClaim(), mustTarget(t), ResourceUse{}.withDefaults())
 			matching := guardedCursor(first.result.Generation.FreshnessHint, fingerprint, cursorDigestVersion, cursorBaseTime)
 			second := serveCursorClaim(t, tc.client, cursorBaseTime.Add(time.Hour), withHostCursor(handlerTargetConfig(), matching))
 			if second.result.State != tc.wantState || len(second.result.Facts) == 0 {
 				t.Fatalf("State = %q facts = %d, want %q with every fact kept", second.result.State, len(second.result.Facts), tc.wantState)
 			}
-			assertDecisions(t, second, "held")
-			assertHold(t, second)
+			assertDecisions(t, second, "advanced:unconfirmed")
+			assertUnconfirmedSentinel(t, second)
+
+			// A stored unconfirmed sentinel (persisted bare or even with
+			// guard metadata) must never match a subsequent degraded claim as
+			// unchanged.
+			storedSentinel := applyWireCursorToHost(t, matching, second.wireCursor(t), cursorBaseTime.Add(time.Hour))
+			third := serveCursorClaim(t, tc.client, cursorBaseTime.Add(2*time.Hour), withHostCursor(handlerTargetConfig(), storedSentinel))
+			if third.result.State != tc.wantState || len(third.result.Facts) == 0 {
+				t.Fatalf("State = %q facts = %d, want %q with every fact kept", third.result.State, len(third.result.Facts), tc.wantState)
+			}
+			assertDecisions(t, third, "advanced:unconfirmed")
+			assertUnconfirmedSentinel(t, third)
 		})
 	}
 }
 
-func assertHold(t *testing.T, run cursorRun) {
-	t.Helper()
-	cursor := run.wireCursor(t)
-	if len(cursor) != 1 || cursor["hold"] != true {
-		t.Fatalf("cursor = %v, want exactly {\"hold\":true}", cursor)
+// TestCursorCleanDegradedCleanRecoveryDoesNotStrandGraph is the regression
+// proof for the stale-cursor sentinel ruling: in core Eshu both ResultPartial
+// and degraded ResultComplete overwrite ingestion_scopes.active_generation_id.
+// When Claim 1 (clean A) advances to digest(A), Claim 2 (degraded/partial B)
+// must advance the cursor to kubernetes-live-unconfirmed (not hold:true) and
+// must not copy digest(A) into generation.freshness_hint, so Claim 3 (clean A
+// recovered) commits A in full instead of returning ResultUnchanged and
+// stranding the graph on B.
+func TestCursorCleanDegradedCleanRecoveryDoesNotStrandGraph(t *testing.T) {
+	t.Parallel()
+
+	cleanA := newCursorClient(cursorDeployment("web", "img:1"))
+	partialB := newCursorClient(cursorDeployment("web", "img:1"))
+	partialB.servicesPartial = true
+	warnedB := newCursorClient(cursorDeployment("web", "img:1"))
+	warnedB.ingresses = []kuberneteslive.IngressObject{{
+		Meta: kuberneteslive.ObjectMeta{
+			APIGroup: "networking.k8s.io", Version: "v1", Resource: "ingresses",
+			Namespace: "default", Name: "edge", UID: "uid-edge",
+		},
+		BackendServices: []string{"missing-svc"},
+	}}
+	cases := map[string]struct {
+		degraded  *cursorClient
+		wantState sdk.ResultState
+	}{
+		"partial":                    {partialB, sdk.ResultPartial},
+		"complete with warning fact": {warnedB, sdk.ResultComplete},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			t1 := cursorBaseTime
+			t2 := t1.Add(time.Hour)
+			t3 := t2.Add(time.Hour)
+			t4 := t3.Add(time.Hour)
+
+			// Claim 1: clean A commits in full and stores digest(A).
+			claim1 := serveCursorClaim(t, cleanA, t1, handlerTargetConfig())
+			if claim1.result.State != sdk.ResultComplete || len(claim1.result.Facts) == 0 {
+				t.Fatalf("claim1 State = %q facts = %d, want clean complete", claim1.result.State, len(claim1.result.Facts))
+			}
+			digestA := claim1.result.Generation.FreshnessHint
+			stored1 := applyWireCursorToHost(t, nil, claim1.wireCursor(t), t1)
+
+			// Claim 2: degraded/partial B commits, does NOT copy stale clean
+			// hint into generation.freshness_hint, and overwrites the stored
+			// cursor with kubernetes-live-unconfirmed.
+			claim2 := serveCursorClaim(t, tc.degraded, t2, withHostCursor(handlerTargetConfig(), stored1))
+			if claim2.result.State != tc.wantState || len(claim2.result.Facts) == 0 {
+				t.Fatalf("claim2 State = %q facts = %d, want %q with facts", claim2.result.State, len(claim2.result.Facts), tc.wantState)
+			}
+			if claim2.result.Generation.FreshnessHint == digestA {
+				t.Fatalf("claim2 copied stale clean hint %q into generation.freshness_hint", digestA)
+			}
+			assertValidResult(t, claim2.result)
+			stored2 := applyWireCursorToHost(t, stored1, claim2.wireCursor(t), t2)
+
+			// Claim 3: cluster recovers to clean A; must commit A in full and
+			// must NOT return unchanged. Checked before Claim 2's wire details
+			// so reverting to Hold() fails directly on the stranded-graph bug.
+			claim3 := serveCursorClaim(t, cleanA, t3, withHostCursor(handlerTargetConfig(), stored2))
+			if claim3.result.State != sdk.ResultComplete {
+				t.Fatalf("claim3 State = %q, want complete (must not strand graph on degraded B via unchanged)", claim3.result.State)
+			}
+			assertDecisions(t, claim2, "advanced:unconfirmed")
+			assertUnconfirmedSentinel(t, claim2)
+			if len(claim3.result.Facts) != len(claim1.result.Facts) {
+				t.Fatalf("claim3 facts = %d, want full snapshot %d", len(claim3.result.Facts), len(claim1.result.Facts))
+			}
+			if claim3.result.Generation.FreshnessHint != digestA {
+				t.Fatalf("claim3 FreshnessHint = %q, want %q", claim3.result.Generation.FreshnessHint, digestA)
+			}
+			assertValidResult(t, claim3.result)
+			assertDecisions(t, claim3, "miss:unconfirmed")
+			cursor3 := claim3.wireCursor(t)
+			if cursor3["cursor_value"] != digestA {
+				t.Fatalf("claim3 cursor_value = %v, want restored %q", cursor3["cursor_value"], digestA)
+			}
+			meta3 := cursor3["metadata"].(map[string]any)
+			if meta3[scopecursor.MetaFullAt] != t3.Format(time.RFC3339) {
+				t.Fatalf("claim3 full_at = %v, want %s", meta3[scopecursor.MetaFullAt], t3.Format(time.RFC3339))
+			}
+
+			// Claim 4: once clean A is committed again, the next clean A may
+			// safely report unchanged.
+			stored3 := applyWireCursorToHost(t, stored2, cursor3, t3)
+			claim4 := serveCursorClaim(t, cleanA, t4, withHostCursor(handlerTargetConfig(), stored3))
+			if claim4.result.State != sdk.ResultUnchanged || len(claim4.result.Facts) != 0 {
+				t.Fatalf("claim4 State = %q facts = %d, want unchanged with 0 facts", claim4.result.State, len(claim4.result.Facts))
+			}
+			assertDecisions(t, claim4, "unchanged")
+		})
+	}
+}
+
+// TestCursorStoredSentinelNeverMatchesUnchanged proves a stored unconfirmed
+// sentinel can never match any subsequent claim as unchanged — even if guard
+// metadata and a fresh full_at were somehow present alongside it.
+func TestCursorStoredSentinelNeverMatchesUnchanged(t *testing.T) {
+	t.Parallel()
+
+	client := newCursorClient(cursorDeployment("web", "img:1"))
+	fingerprint := liveConfigFingerprint(handlerClaim(), mustTarget(t), ResourceUse{}.withDefaults())
+	craftedSentinel := guardedCursor(cursorUnconfirmedSentinel, fingerprint, cursorDigestVersion, cursorBaseTime)
+
+	clean := serveCursorClaim(t, client, cursorBaseTime.Add(time.Hour), withHostCursor(handlerTargetConfig(), craftedSentinel))
+	if clean.result.State != sdk.ResultComplete || len(clean.result.Facts) == 0 {
+		t.Fatalf("clean State = %q facts = %d, want full complete", clean.result.State, len(clean.result.Facts))
+	}
+	assertDecisions(t, clean, "miss:unconfirmed")
+	if clean.wireCursor(t)["cursor_value"] != clean.result.Generation.FreshnessHint {
+		t.Fatalf("clean cursor_value = %v, want clean digest %q", clean.wireCursor(t)["cursor_value"], clean.result.Generation.FreshnessHint)
 	}
 }
 

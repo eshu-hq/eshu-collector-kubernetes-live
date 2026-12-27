@@ -17,8 +17,11 @@
 // which are accepted and ignored. The exception is host_scope_cursor: it is
 // stripped before strict decoding and drives the Class D snapshot-digest
 // cursor (cursor.go), which turns a clean snapshot equal to the stored digest
-// into an unchanged result and emits the additive top-level cursor object
-// through HandleWithCursor. Any other top-level key fails closed.
+// into an unchanged result, advances committed partial or degraded snapshots
+// to the kubernetes-live-unconfirmed sentinel (never holding a stale clean
+// digest), omits the cursor on retryable and terminal failures, and emits
+// the additive top-level cursor object through HandleWithCursor. Any other
+// top-level key fails closed.
 //
 // Boundary: this package imports only the published SDK modules
 // (eshu-sdk/collector, eshu-sdk/factschema), the in-repo emission core in

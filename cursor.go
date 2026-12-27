@@ -26,7 +26,11 @@ import (
 // lets a clean complete claim report unchanged with zero facts instead of
 // re-emitting the snapshot. There is no watch stream and no partial-slice
 // complete: the host treats a complete as a full snapshot, so only a full,
-// clean collection may advance or confirm the cursor.
+// clean collection may advance to a clean digest or confirm unchanged.
+// Because core Eshu overwrites ingestion_scopes.active_generation_id on both
+// ResultPartial and degraded ResultComplete, any committed partial or degraded
+// result advances the cursor to cursorUnconfirmedSentinel rather than holding
+// a prior clean digest pinned over a degraded active generation.
 
 const (
 	// cursorDigestVersion names the digest algorithm the cursor value was
@@ -38,8 +42,15 @@ const (
 	// recorded in full_at is at least this old, whatever the digest says.
 	cursorBackstopMaxAge = 24 * time.Hour
 	// cleanDigestPrefix is the FreshnessHint prefix of a full-coverage
-	// snapshot; a "partial:" hint can never advance or confirm a cursor.
+	// snapshot; a "partial:" hint can never advance to a clean digest or
+	// confirm unchanged.
 	cleanDigestPrefix = "complete:"
+	// cursorUnconfirmedSentinel is emitted as cursor_value (with hold:false
+	// and empty etag/serial/watermark_at/metadata) on any committed partial
+	// or degraded complete result so any prior clean digest is overwritten
+	// instead of left pinned. It lacks cleanDigestPrefix and guard metadata,
+	// so it can never match a subsequent claim as unchanged.
+	cursorUnconfirmedSentinel = "kubernetes-live-unconfirmed"
 )
 
 // hostCursor is the host-injected cursor state for one claim, extracted from
@@ -164,14 +175,19 @@ func hashFingerprint(input fingerprintInput) string {
 
 // applyHostCursor decides the cursor for one completed result and, when a
 // valid matching cursor confirms a clean complete snapshot, replaces the
-// result with an unchanged outcome. It writes exactly one cursor_decision
-// line for every result that reaches it.
+// result with an unchanged outcome. It writes one cursor_decision line for
+// every non-failure result that reaches it.
 //
-//   - retryable and terminal results never carry a cursor.
-//   - partial or degraded complete results keep every fact and emit an
-//     explicit hold, so a degraded scan never confirms or advances.
+//   - retryable and terminal results never carry a cursor and log no decision.
+//   - partial or degraded complete results (any warning fact, partial/warning/
+//     failure status, or hint without the complete: prefix) keep every fact
+//     and their own freshness_hint (never copying a stale clean hint) and
+//     advance the cursor to cursorUnconfirmedSentinel (hold:false, empty
+//     etag/serial/watermark_at/metadata) so a prior clean digest is never
+//     left pinned over a degraded active generation.
 //   - a clean complete result whose digest equals a guard-matching cursor
-//     younger than the backstop becomes unchanged with the cursor preserved.
+//     younger than the backstop (and not the unconfirmed sentinel) becomes
+//     unchanged with the cursor preserved.
 //   - any other clean complete result emits in full and advances the cursor
 //     to its digest with fresh guard metadata.
 func applyHostCursor(result sdk.Result, plan cursorPlan, now time.Time, log io.Writer) (sdk.Result, *scopecursor.Update) {
@@ -181,14 +197,16 @@ func applyHostCursor(result sdk.Result, plan cursorPlan, now time.Time, log io.W
 	}
 	digest := result.Generation.FreshnessHint
 	if degradedResult(result) || !strings.HasPrefix(digest, cleanDigestPrefix) {
-		scopecursor.LogDecision(log, scopecursor.DecisionHeld, "")
-		return result, scopecursor.Hold()
+		scopecursor.LogDecision(log, scopecursor.DecisionAdvanced, "unconfirmed")
+		return result, &scopecursor.Update{CursorValue: cursorUnconfirmedSentinel}
 	}
 	cursor := plan.cursor
 	decision, reason := scopecursor.DecisionAdvanced, ""
 	switch {
 	case !cursor.found:
 		decision = scopecursor.DecisionMiss
+	case cursor.state.CursorValue == cursorUnconfirmedSentinel:
+		decision, reason = scopecursor.DecisionMiss, "unconfirmed"
 	case !scopecursor.GuardMatch(cursor.state, plan.fingerprint, cursorDigestVersion):
 		decision, reason = scopecursor.DecisionMiss, "guard_mismatch"
 	case scopecursor.BackstopDue(cursor.state, now, cursorBackstopMaxAge):

@@ -67,36 +67,63 @@ func TestCursorNeverRidesAFailure(t *testing.T) {
 func TestCursorRefusedOnFailureAtEncode(t *testing.T) {
 	t.Parallel()
 
+	updates := []*scopecursor.Update{
+		scopecursor.Hold(),
+		{CursorValue: cursorUnconfirmedSentinel},
+	}
 	for _, state := range []sdk.ResultState{sdk.ResultRetryable, sdk.ResultTerminal} {
-		var stdout bytes.Buffer
-		err := scopecursor.Encode(&stdout, sdk.Result{State: state}, scopecursor.Hold())
-		if err == nil || stdout.Len() != 0 {
-			t.Fatalf("Encode(%s, hold) err = %v stdout = %q, want refusal and no bytes", state, err, stdout.String())
+		for _, update := range updates {
+			var stdout bytes.Buffer
+			err := scopecursor.Encode(&stdout, sdk.Result{State: state}, update)
+			if err == nil || stdout.Len() != 0 {
+				t.Fatalf("Encode(%s, %+v) err = %v stdout = %q, want refusal and no bytes", state, update, err, stdout.String())
+			}
 		}
 	}
 }
 
 // TestCursorRequiresCleanDigest proves a complete result whose hint is empty
-// or not a full-coverage digest holds instead of advancing.
+// or not a full-coverage digest advances to the bare unconfirmed sentinel
+// instead of matching unchanged or copying a stale clean hint.
 func TestCursorRequiresCleanDigest(t *testing.T) {
 	t.Parallel()
 
-	for _, hint := range []string{"", "partial:" + strings.Repeat("a", 64), "unchanged-digest"} {
+	staleClean := "complete:" + strings.Repeat("9", 64)
+	fp := strings.Repeat("f", 64)
+	plan := cursorPlan{
+		fingerprint: fp,
+		cursor: hostCursor{
+			found: true,
+			state: scopecursor.State{
+				CursorValue: staleClean,
+				Metadata:    scopecursor.NewMetadata(fp, cursorDigestVersion, cursorBaseTime, nil),
+			},
+		},
+	}
+	for _, hint := range []string{"", "partial:" + strings.Repeat("a", 64), "unchanged-digest", cursorUnconfirmedSentinel} {
 		var log bytes.Buffer
 		result := sdk.Result{State: sdk.ResultComplete, Generation: sdk.Generation{FreshnessHint: hint}}
-		_, update := applyHostCursor(result, cursorPlan{fingerprint: strings.Repeat("f", 64)}, cursorBaseTime, &log)
-		if update == nil || !update.Hold {
-			t.Fatalf("hint %q: update = %+v, want hold", hint, update)
+		out, update := applyHostCursor(result, plan, cursorBaseTime.Add(time.Hour), &log)
+		if out.State != sdk.ResultComplete {
+			t.Fatalf("hint %q: State = %q, want complete (never unchanged)", hint, out.State)
 		}
-		if !strings.Contains(log.String(), `"cursor_decision":"held"`) {
-			t.Fatalf("hint %q: log = %q, want held", hint, log.String())
+		if out.Generation.FreshnessHint != hint || out.Generation.FreshnessHint == staleClean {
+			t.Fatalf("hint %q: FreshnessHint = %q, want original hint (never stale clean %q)", hint, out.Generation.FreshnessHint, staleClean)
+		}
+		if update == nil || update.Hold || update.CursorValue != cursorUnconfirmedSentinel ||
+			update.ETag != "" || update.Serial != "" || update.WatermarkAt != "" || len(update.Metadata) != 0 {
+			t.Fatalf("hint %q: update = %+v, want bare unconfirmed sentinel", hint, update)
+		}
+		if !strings.Contains(log.String(), `"cursor_decision":"advanced","reason":"unconfirmed"`) {
+			t.Fatalf("hint %q: log = %q, want advanced:unconfirmed", hint, log.String())
 		}
 	}
 }
 
 // TestCursorReplayParity proves the cassette replay path takes the same
 // cursor decisions as the live path: a complete cassette advances then reports
-// unchanged on the round-tripped cursor, and a warning cassette holds.
+// unchanged on the round-tripped cursor, and a warning cassette emits the
+// unconfirmed sentinel.
 func TestCursorReplayParity(t *testing.T) {
 	t.Parallel()
 
@@ -136,8 +163,8 @@ func TestCursorReplayParity(t *testing.T) {
 	if warn.result.State != sdk.ResultPartial {
 		t.Fatalf("State = %q, want partial", warn.result.State)
 	}
-	assertDecisions(t, warn, "held")
-	assertHold(t, warn)
+	assertDecisions(t, warn, "advanced:unconfirmed")
+	assertUnconfirmedSentinel(t, warn)
 }
 
 // TestCursorFingerprintExcludesSecrets proves config_fingerprint moves with

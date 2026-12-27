@@ -32,11 +32,13 @@ type Handler struct {
 	// collection_failed. Tests inject fakes here.
 	ClientFactory kuberneteslive.ClientFactory
 	// Log receives the bounded JSON diagnostic lines of one claim (one claim
-	// line, plus one scope_cursor decision line for a result that can carry
-	// a cursor, plus one ignored_invalid line for a malformed host cursor);
-	// nil discards them. The binary points it at stderr, which the extension
-	// host's process runner does not surface (it keeps only a byte count), so
-	// the lines help a local run and a test, not an operator in production.
+	// line, plus one scope_cursor decision line for a committed
+	// complete/partial/unchanged result — none for retryable or terminal
+	// failures — plus one ignored_invalid line when a malformed host cursor
+	// was injected); nil discards them. The binary points it at stderr, which
+	// the extension host's process runner does not surface (it keeps only a
+	// byte count), so the lines help a local run and a test, not an operator
+	// in production.
 	Log io.Writer
 	// Limits bounds one claim's emission; the zero value selects defaults.
 	Limits ResourceUse

@@ -27,11 +27,11 @@ only decides whether a clean snapshot is re-emitted.
 
 | Situation | Result | `cursor` object |
 |---|---|---|
-| No stored cursor, or any guard mismatch | `complete` with all facts | advance to the new digest, `full_at` set to now |
+| No stored cursor, stored unconfirmed sentinel, or any guard mismatch | `complete` with all facts | advance to the new digest, `full_at` set to now |
 | Clean snapshot, digest equals the stored `cursor_value`, guards match, `full_at` under 24 h | `unchanged`, zero facts | same digest, metadata kept (`full_at` unchanged) |
 | Stored `full_at` 24 h old or older, or missing | `complete` with all facts | advance, `full_at` refreshed (backstop) |
-| `partial`, or `complete` with any warning fact (forbidden, partial list, unavailable family, invalid owner reference, ambiguous selector) | all facts | `{"hold": true}`, stored cursor untouched |
-| `retryable` or `terminal` | failure result | none, ever |
+| `partial`, or degraded `complete` (any warning fact, partial/warning/failure status, or hint without `complete:` prefix) | all facts (own `freshness_hint`, never copying a stale clean hint) | `{"cursor_value": "kubernetes-live-unconfirmed"}` (`hold` omitted/`false`; `etag`, `serial`, `watermark_at`, `metadata` omitted) |
+| `retryable` or `terminal` (including budget failures) | failure result | none, ever |
 
 `cursor_value` is the snapshot's existing canonical `complete:<sha256>`
 FreshnessHint (sorted fact keys and payloads; timestamps and run-scoped IDs
@@ -42,14 +42,32 @@ ARN, EKS cluster name, disabled platform families, and emission budgets;
 kubeconfig tokens, CAs, service-account tokens, AWS credentials, and the
 assume-role external ID are never inputs), `digest_version`
 (`k8s-live-cursor-v1`), and `full_at`. No URL, token, or secret appears in
-any cursor field. Each claim that produces a result logs one closed
-`cursor_decision` line on stderr (`miss`, `advanced`, `unchanged`, `held`,
-or `backstop_forced`); failures log none.
+any cursor field.
+
+Both `partial` and degraded `complete` commits overwrite the scope's active
+generation in core Eshu, so the collector advances the cursor to the
+unconfirmed sentinel `kubernetes-live-unconfirmed` instead of emitting
+`{"hold": true}`. Holding a prior clean digest would allow a subsequent
+recovery to that same cluster state to match the stale cursor and return
+`unchanged`, stranding the graph on the degraded generation until the 24 h
+backstop. Because `kubernetes-live-unconfirmed` lacks the `complete:` prefix
+and carries no guard metadata, it can never match a subsequent claim as
+`unchanged` (even if the next claim is also degraded).
+
+Every committed `complete`, `partial`, or `unchanged` claim logs one closed
+`scope_cursor` decision line on stderr (`miss`, `advanced`, `unchanged`, or
+`backstop_forced`, with closed `reason` tokens such as `guard_mismatch` or
+`unconfirmed`). `retryable` and `terminal` failure results (including budget
+failures) never emit a `"cursor"` object and never log a cursor decision
+line; the only `scope_cursor` stderr line possible before a failure is
+`ignored_invalid` if the injected `host_scope_cursor` itself was malformed
+or oversized.
 
 A cluster that always carries a warning fact (for example a permanently
-ambiguous ingress backend) always holds, so it re-emits every claim. That is
-deliberate: a snapshot with warnings is not full evidence. Watch-based
-incremental collection is a separate, later step.
+ambiguous ingress backend) always emits the `kubernetes-live-unconfirmed`
+sentinel, so it re-emits every claim. That is deliberate: a snapshot with
+warnings is not full evidence. Watch-based incremental collection is a
+separate, later step.
 
 ## Dependencies
 
