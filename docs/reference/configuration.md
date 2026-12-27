@@ -4,7 +4,9 @@ Start from [config.example.yaml](../../config.example.yaml), which
 shows both the live and cassette forms. The host forwards the
 activation `config` object as the request config, either one
 target object or `{"targets":[...]}` matched by claim scope.
-Host-minted `host_*` keys are accepted and ignored; any other
+Host-minted `host_*` keys are accepted and ignored, except
+`host_scope_cursor`, which drives unchanged detection (see
+[Operate](../guides/operate.md#host-scope-cursor)); any other
 unknown top-level key fails closed without naming the key.
 
 | Name | Required | Default | What it does |

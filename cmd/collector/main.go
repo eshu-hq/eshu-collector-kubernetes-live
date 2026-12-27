@@ -5,8 +5,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -15,6 +13,7 @@ import (
 	"time"
 
 	collector "github.com/eshu-hq/eshu-collector-kubernetes-live"
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive/clientgo"
 )
 
@@ -79,15 +78,15 @@ func runClaim(
 			clientgo.WithLogger(slog.New(slog.NewJSONHandler(stderr, nil))),
 		),
 	}
-	result, err := handler.Handle(ctx, request)
+	result, cursor, err := handler.HandleWithCursor(ctx, request)
 	if err != nil {
 		return err
 	}
-	encoded, err := json.Marshal(result)
-	if err != nil {
-		return errors.New("encode result")
-	}
-	if _, err := stdout.Write(append(encoded, '\n')); err != nil {
+	// Encode writes the result with the optional additive top-level cursor
+	// object (eshu-hq/eshu#13386). With no cursor the bytes equal
+	// json.Marshal(result); a cursor on a retryable or terminal result is
+	// refused before any byte is written.
+	if err := scopecursor.Encode(stdout, result, cursor); err != nil {
 		return fmt.Errorf("write result: %w", err)
 	}
 	return nil
