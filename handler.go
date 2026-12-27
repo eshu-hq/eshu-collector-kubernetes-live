@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
@@ -58,6 +59,10 @@ func (h Handler) limits() ResourceUse {
 func (h Handler) Handle(ctx context.Context, request Request) (sdk.Result, error) {
 	started := h.now()
 	claim := request.Claim
+	// Release T: host_scope_cursor is tolerated and discarded. The host may
+	// inject it; this satellite never reads it, never emits a cursor, and a
+	// malformed value never fails the claim.
+	request.Config = h.stripHostScopeCursor(request.Config)
 	// A cassette selection short-circuits the live path: replay serves the
 	// recorded scope credential-free, so the client factory guard below never
 	// applies and no cluster backend is touched.
@@ -260,6 +265,19 @@ func (h Handler) logFailure(claim sdk.Claim, class string) {
 		Event: "kubernetes_live.claim", Outcome: "failure", ScopeID: claim.Scope.ID, GenerationID: claim.GenerationID,
 		WorkItemID: claim.WorkItemID, Attempt: claim.Attempt, FailureClass: class,
 	})
+}
+
+// stripHostScopeCursor removes the host-injected host_scope_cursor key before
+// strict config decoding. The cursor is tolerance-only: a valid value is
+// dropped, and a malformed or oversized value is dropped too, with one bounded
+// stderr diagnostic line. It never fails the claim, so collection stays a full
+// scan with output identical to a claim that carried no cursor.
+func (h Handler) stripHostScopeCursor(config map[string]any) map[string]any {
+	_, _, stripped, invalidReason := scopecursor.ExtractFromConfig(config)
+	if invalidReason != "" {
+		scopecursor.LogDecision(h.Log, scopecursor.DecisionIgnoredInvalid, invalidReason)
+	}
+	return stripped
 }
 
 func (h Handler) logConfigFailure(claim sdk.Claim, err error) {
