@@ -4,7 +4,12 @@ Start from [config.example.yaml](../../config.example.yaml), which
 shows both the live and cassette forms. The host forwards the
 activation `config` object as the request config, either one
 target object or `{"targets":[...]}` matched by claim scope.
-Host-minted `host_*` keys are accepted and ignored; any other
+Host-minted `host_*` keys are accepted and ignored, except
+`host_scope_cursor`, which drives unchanged detection on clean
+`complete` snapshots, advances to the `kubernetes-live-unconfirmed`
+sentinel on committed `partial` or degraded `complete` snapshots, and
+is never emitted on `retryable` or `terminal` failures (see
+[Operate](../guides/operate.md#host-scope-cursor)); any other
 unknown top-level key fails closed without naming the key.
 
 | Name | Required | Default | What it does |
@@ -143,7 +148,8 @@ seconds). The collector stops starting work just before the
 deadline and returns retryable `claim_deadline_exceeded` with no
 facts. A result over budget fails terminal with
 `result_budget_exceeded` instead of letting the host drop an
-oversized result. If a big cluster keeps hitting the result
+oversized result. Neither carries a `cursor` object or logs a
+`scope_cursor` decision line. If a big cluster keeps hitting the result
 budget, raise `max_result_bytes` together with the host's
 `process.stdout_limit_bytes`.
 

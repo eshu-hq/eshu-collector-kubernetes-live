@@ -268,6 +268,16 @@ func normalizedObservedAt(observedAt time.Time) time.Time {
 	return observedAt.UTC()
 }
 
+// SanitizeSourceURI returns the credential-free form of an operator source
+// URI, exactly as it lands on emitted fact refs: userinfo and
+// sensitive-looking query keys dropped, and an unparseable or
+// credential-bearing opaque value reduced to "". Callers that hash or log a
+// source URI use it so a pasted credential never travels further than the
+// activation config.
+func SanitizeSourceURI(raw string) string {
+	return sanitizeURL(raw)
+}
+
 func sanitizeURL(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
