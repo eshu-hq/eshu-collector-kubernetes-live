@@ -318,6 +318,41 @@ func TestBuilderRunReportsANamespaceFailure(t *testing.T) {
 	}
 }
 
+func TestMarkPartialPropagatesWarningEmissionErrors(t *testing.T) {
+	t.Parallel()
+
+	// Blank ClusterID makes NewWarningEnvelope fail validation, so markPartial
+	// and its collect* callers must propagate the error instead of returning a
+	// partial snapshot with swallowed warning failures.
+	newBrokenBuilder := func() *generationBuilder {
+		return &generationBuilder{
+			target: ClusterTarget{
+				ClusterID: "",
+				SourceURI: "https://k8s.example.invalid",
+			},
+			collectorInstanceID: "collector-test-1",
+			observedAt:          time.Date(2026, time.October, 30, 12, 0, 0, 0, time.UTC),
+			uidIndex:            make(map[string]ObjectIdentity),
+		}
+	}
+
+	direct := newBrokenBuilder()
+	if err := direct.markPartial(context.Background(), ResourceScopeNamespaces, true, WarningPartialList); err == nil {
+		t.Fatal("markPartial(blank ClusterID) error = nil, want warning validation error")
+	}
+
+	caller := newBrokenBuilder()
+	client := &fakeClient{
+		namespaces: ListResult[ObjectMeta]{
+			Partial: true,
+			Reason:  WarningPartialList,
+		},
+	}
+	if err := caller.collectNamespaces(context.Background(), client); err == nil {
+		t.Fatal("collectNamespaces(partial with blank ClusterID) error = nil, want propagated markPartial error")
+	}
+}
+
 func TestFingerprintHelpersAreStableAndBlankSafe(t *testing.T) {
 	t.Parallel()
 
