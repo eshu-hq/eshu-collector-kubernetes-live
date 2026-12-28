@@ -173,7 +173,7 @@ Mirrors `spec.emittedFacts` in [manifest.yaml](../manifest.yaml) (27 kinds,
 | `github.com/eshu-hq/eshu-sdk/factschema` | Exact pin in `go.mod` | [go.mod](../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1` (`v1alpha3` cursor extension), `process` adapter | [manifest.yaml](../manifest.yaml), `cursor.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |
-| Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.3.0` | [manifest.yaml](../manifest.yaml) |
+| Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.3.1` | [manifest.yaml](../manifest.yaml) |
 
 ## Release
 
