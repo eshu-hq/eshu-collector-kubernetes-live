@@ -7,8 +7,8 @@ package kuberneteslive
 // go/internal/facts/cloud/kubernetes_live.go and
 // go/internal/facts/identity/iam.go at core commit 95dfc56ebb54. Values are
 // pinned byte-exact by the parity proof test against the checked-in fixture
-// pack; do not change them without a contract migration. pod_template moved
-// to 1.4.0 in #39: an additive minor bump (every new field is optional).
+// pack; do not change them without a contract migration. pod_template uses
+// schema version 1.4.0 (an additive minor bump with optional fields).
 
 // Kubernetes live fact kinds and schema versions.
 const (
@@ -34,17 +34,17 @@ func KubernetesLiveFactKinds() []string {
 	}, KubernetesObjectFactKinds()...)
 }
 
-// KubernetesObjectFactKinds lists the ten object kinds added by #39
-// (envelope_objects.go) followed by the optional-CRD kinds added by #40 and
-// #48 (KubernetesOptionalCRDFactKinds), all at KubernetesObjectSchemaVersion.
+// KubernetesObjectFactKinds lists the ten core object kinds
+// (envelope_objects.go) followed by the optional-CRD kinds
+// (KubernetesOptionalCRDFactKinds), all at KubernetesObjectSchemaVersion.
 func KubernetesObjectFactKinds() []string {
 	return append(kubernetesCoreObjectFactKinds(), KubernetesOptionalCRDFactKinds()...)
 }
 
 // KubernetesOptionalCRDFactKinds lists the kinds built from optional CRDs
 // (optional_crds.go): ExternalSecret and SecretProviderClass bindings,
-// Gateway API routes, Argo CD / Flux applications, and the platform
-// controller resources of #48 (platform_resources.go).
+// Gateway API routes, Argo CD / Flux applications, and platform
+// controller resources (platform_resources.go).
 func KubernetesOptionalCRDFactKinds() []string {
 	return []string{
 		KubernetesExternalSecretFactKind,
@@ -54,7 +54,7 @@ func KubernetesOptionalCRDFactKinds() []string {
 	}
 }
 
-// kubernetesCoreObjectFactKinds lists the ten #39 object kinds.
+// kubernetesCoreObjectFactKinds lists the ten core object kinds.
 func kubernetesCoreObjectFactKinds() []string {
 	return []string{
 		KubernetesServiceFactKind,

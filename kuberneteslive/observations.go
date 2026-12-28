@@ -17,7 +17,9 @@ func (b *generationBuilder) collectServiceAccounts(ctx context.Context, client C
 	if err != nil {
 		return err
 	}
-	b.markPartial(ctx, ResourceScopeServiceAccounts, result.Partial, result.Reason)
+	if err := b.markPartial(ctx, ResourceScopeServiceAccounts, result.Partial, result.Reason); err != nil {
+		return err
+	}
 	for _, account := range result.Items {
 		b.indexObject(account.Meta)
 		b.serviceAccountIndex[namespacedName(account.Meta.Namespace, account.Meta.Name)] = account
@@ -41,7 +43,9 @@ func (b *generationBuilder) collectRBAC(ctx context.Context, client Client) erro
 		if err != nil {
 			return err
 		}
-		b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason)
+		if err := b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason); err != nil {
+			return err
+		}
 		for _, role := range result.Items {
 			b.indexObject(role.Meta)
 			if err := b.addRBACRoleFact(ctx, role); err != nil {
@@ -61,7 +65,9 @@ func (b *generationBuilder) collectRBAC(ctx context.Context, client Client) erro
 		if err != nil {
 			return err
 		}
-		b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason)
+		if err := b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason); err != nil {
+			return err
+		}
 		for _, binding := range result.Items {
 			b.indexObject(binding.Meta)
 			if err := b.addRBACBindingFact(ctx, binding); err != nil {

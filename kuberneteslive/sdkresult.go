@@ -13,8 +13,7 @@ import (
 
 // This file is new in the extraction (no in-tree origin): it is the boundary
 // where the collector-owned emission model meets the published SDK wire
-// contract. Per SHIM_MAP §1 (eshu-hq/eshu#8859), in-tree outcomes map to SDK
-// ResultState as follows:
+// contract. Outcomes map to SDK ResultState as follows:
 //
 //   - envelopes committed -> "complete"
 //   - ok=false, batch exhausted -> "complete" with zero facts, or "unchanged"

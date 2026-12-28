@@ -120,7 +120,9 @@ func (b *generationBuilder) collectNamespaces(ctx context.Context, client Client
 	if err != nil {
 		return err
 	}
-	b.markPartial(ctx, ResourceScopeNamespaces, result.Partial, result.Reason)
+	if err := b.markPartial(ctx, ResourceScopeNamespaces, result.Partial, result.Reason); err != nil {
+		return err
+	}
 	for _, meta := range result.Items {
 		identity := b.indexObject(meta)
 		envelope, err := NewNamespaceEnvelope(NamespaceObservation{
@@ -145,7 +147,9 @@ func (b *generationBuilder) collectServices(ctx context.Context, client Client) 
 	if err != nil {
 		return nil, err
 	}
-	b.markPartial(ctx, ResourceScopeServices, result.Partial, result.Reason)
+	if err := b.markPartial(ctx, ResourceScopeServices, result.Partial, result.Reason); err != nil {
+		return nil, err
+	}
 	fc := b.factContext()
 	for _, service := range result.Items {
 		identity := b.indexObject(service.Meta)
@@ -188,7 +192,9 @@ func (b *generationBuilder) collectWorkloads(ctx context.Context, client Client)
 		if err != nil {
 			return err
 		}
-		b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason)
+		if err := b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason); err != nil {
+			return err
+		}
 		for _, workload := range result.Items {
 			identity, err := b.addWorkload(ctx, workload)
 			if err != nil {
@@ -282,7 +288,9 @@ func (b *generationBuilder) collectIngresses(ctx context.Context, client Client,
 	if err != nil {
 		return err
 	}
-	b.markPartial(ctx, ResourceScopeIngresses, result.Partial, result.Reason)
+	if err := b.markPartial(ctx, ResourceScopeIngresses, result.Partial, result.Reason); err != nil {
+		return err
+	}
 	fc := b.factContext()
 	for _, ingress := range result.Items {
 		identity := b.indexObject(ingress.Meta)
@@ -329,16 +337,18 @@ func (b *generationBuilder) indexObject(meta ObjectMeta) ObjectIdentity {
 	return identity
 }
 
-func (b *generationBuilder) markPartial(ctx context.Context, resourceScope string, partial bool, reason string) {
+func (b *generationBuilder) markPartial(ctx context.Context, resourceScope string, partial bool, reason string) error {
 	if !partial {
-		return
+		return nil
 	}
 	b.partial = true
 	if strings.TrimSpace(reason) == "" {
 		reason = WarningPartialList
 	}
-	_ = b.emitWarning(ctx, reason, resourceScope)
-	_ = b.emitSecretsCoverageWarning(ctx, reason, resourceScope)
+	if err := b.emitWarning(ctx, reason, resourceScope); err != nil {
+		return err
+	}
+	return b.emitSecretsCoverageWarning(ctx, reason, resourceScope)
 }
 
 func (b *generationBuilder) emitWarning(ctx context.Context, reason, resourceScope string) error {

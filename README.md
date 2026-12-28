@@ -1,6 +1,6 @@
 # eshu-collector-kubernetes-live
 
-In a nutshell: this collector reads live Kubernetes cluster
+This collector reads live Kubernetes cluster
 metadata and hands Eshu evidence about workloads, namespaces,
 service accounts, and access rules in one cluster. In Eshu's
 context graph and supply-chain story, this collector supplies the
@@ -64,7 +64,7 @@ result to stdout with `"state":"complete"` and two typed facts,
 just the summary, pipe stdout through `jq '{state, facts: [.facts[].kind]}'`.
 The cassette path in the request is relative, so run it from the repository
 root. Replay proves only the recorded shape, never live access; see
-[Getting started](docs/getting-started/README.md) for what happened and how
+[Deployment](docs/deployment.md#quickstart) for what happened and how
 to point it at a real cluster.
 
 ## How Eshu runs it
@@ -72,14 +72,17 @@ to point it at a real cluster.
 The host runs one claim per process invocation.
 With no arguments (or `--sdk-stdio`) the binary reads one
 `collector-sdk/v1alpha1` request from stdin and writes one result
-to stdout. The host owns claims and commits; this binary never
-commits facts itself.
+to stdout. It also supports the host-owned scope cursor extension
+(`config.host_scope_cursor` in / optional top-level `cursor` out,
+aligned with `collector-sdk/v1alpha3` semantics) so unchanged clean
+cluster snapshots skip redundant fact emission. The host owns claims
+and commits; this binary never commits facts itself.
 
 ## Environment variables and flags
 
 The collector reads two environment variables itself. Everything else about
 a cluster target lives in the activation config; see
-[Configuration](docs/reference/configuration.md) and
+[Deployment — Configuration](docs/deployment.md#configuration) and
 [config.example.yaml](config.example.yaml).
 
 | Name | Used by | What it does |
@@ -108,25 +111,28 @@ API. Apply [deploy/rbac-readonly.yaml](deploy/rbac-readonly.yaml) for a
 ready-made read-only `ClusterRole`, `ClusterRoleBinding`, and
 `ServiceAccount`. For Amazon EKS targets, the collector's AWS identity also
 needs `eks:DescribeCluster` on the target cluster (plus `sts:AssumeRole`
-when using `config.aws.assume_role`). The
-[RBAC reference](docs/reference/kubernetes-readonly-rbac.md) documents every
+when using `config.aws.assume_role`).
+
+```mermaid
+flowchart LR
+    Cred["KUBECONFIG, SA, or EKS STS"] --> Client["client-go adapter"]
+    Client -->|"list only (no Secrets)"| API["Kubernetes API"]
+    API -->|"ok"| Facts["Emit typed facts"]
+    API -->|"403 / unserved"| Warn["Partial + warning"]
+```
+
+The [RBAC reference](docs/reference/kubernetes-readonly-rbac.md) documents every
 rule, what `list` returns vs. what the collector keeps, and the optional
 Crossplane grant in
 [deploy/rbac-crossplane-dynamic.yaml](deploy/rbac-crossplane-dynamic.yaml).
 
 ## Documentation
 
-Start at the [docs index](docs/README.md) for this collector, or head back
-to the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)
-for core concepts, deployment, and MCP usage. Shortcuts for this repo:
-
 | Page | What you'll find there |
 |---|---|
-| [Getting started](docs/getting-started/README.md) | Run it once, see facts come back |
-| [Configuration](docs/reference/configuration.md) | Every config field, credentials, and the claim budget |
-| [Read-only RBAC](docs/reference/kubernetes-readonly-rbac.md) | The exact `ClusterRole` the collector needs, and what it leaves out |
-| [Facts](docs/reference/facts.md) | The fact kinds it emits, mirroring the manifest |
-| [Diagrams](docs/diagrams/README.md) | Every diagram, with captions and text versions |
+| [Deployment guide](docs/deployment.md) | Quickstart, install, config, facts, scope cursor, troubleshooting, and release |
+| [Read-only RBAC](docs/reference/kubernetes-readonly-rbac.md) | Exact `ClusterRole` YAML and what it leaves out |
+| [Contributing](CONTRIBUTING.md) | Local `make ci` checks, CI lanes, and repo rules |
 
 ## Related repos
 
@@ -140,11 +146,11 @@ for core concepts, deployment, and MCP usage. Shortcuts for this repo:
 
 Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.3.0` and
 `github.com/eshu-hq/eshu-sdk/factschema v0.2.0`. Proof carried by the
-test suite includes full-harness conformance for `kubernetes_live.*` facts
+test suite includes conformance checks for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
 pack-schema conformance for all 27 emitted kinds, synthetic-fixture
 conformance for `k8s_rbac_role`, `k8s_rbac_binding`, and
-`eks_pod_identity_association`, and full-harness conformance plus a
+`eks_pod_identity_association`, and conformance checks plus a
 redaction canary across the ten core Kubernetes object kinds, the three
 optional-CRD kinds (`external_secret`, `gateway_route`, and
 `gitops_application`), and the `platform_resource` kind

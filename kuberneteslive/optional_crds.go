@@ -223,7 +223,9 @@ func (b *generationBuilder) collectOptionalResources(ctx context.Context, client
 	b.logOptionalProbes(ctx, resources.Probes)
 	b.logProviderResolutions(ctx, resources.ProviderResolutions)
 	for _, gap := range resources.Gaps {
-		b.markPartial(ctx, gap.ResourceScope, true, gap.Reason)
+		if err := b.markPartial(ctx, gap.ResourceScope, true, gap.Reason); err != nil {
+			return err
+		}
 	}
 	fc := b.factContext()
 	for _, binding := range resources.ExternalSecrets {

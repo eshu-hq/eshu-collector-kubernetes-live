@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025-2026 eshu-hq
 
-// Package kuberneteslive is the extracted Kubernetes live collector emission core
-// (eshu-hq/eshu#8859, destination repository eshu-collector-kubernetes-live).
+// Package kuberneteslive is the standalone Kubernetes live collector emission core.
 //
 // It emits the same kubernetes_live.* and secrets-IAM posture facts as the
 // in-tree source it was extracted from, built only on the published SDK
@@ -14,7 +13,7 @@
 // core commit they were cut from; behavior parity with that commit is pinned
 // by the parity proof test in this package.
 //
-// Beyond the in-tree port (eshu-hq/eshu-collector-kubernetes-live#39) the
+// Beyond the base four kinds, the
 // collector emits ten metadata-only object kinds — service, ingress, node,
 // persistent_volume_claim, persistent_volume, config_map_metadata,
 // secret_metadata, network_policy, hpa, pdb — and kubernetes_live.pod_template
@@ -27,7 +26,7 @@
 // single fact. A forbidden or unserved family degrades to a scoped warning and
 // a partial generation.
 //
-// Optional CRDs (eshu-hq/eshu-collector-kubernetes-live#40) add three kinds:
+// Optional CRDs add three kinds:
 // external_secret (ExternalSecret and SecretProviderClass bindings: store,
 // remote key references, target Secret names), gateway_route (Gateway API
 // routes with their resolved parent Gateways), and gitops_application (Argo
@@ -35,7 +34,7 @@
 // families the cluster serves; an absent family emits nothing, and a
 // forbidden or undiscoverable one becomes a scoped warning and a partial
 // generation (OptionalResources.Gaps). An ExternalSecret's provider is
-// resolved (#45) from the single top-level spec.provider key of the
+// resolved from the single top-level spec.provider key of the
 // SecretStore or ClusterSecretStore it names; nothing under that key is read,
 // and an unknown, ambiguous, or mixed store leaves the provider empty so
 // downstream bridges fail closed. OptionalResources.ProviderResolutions
@@ -47,8 +46,8 @@
 // checked before those parts are cut. One structured log line per family
 // records its discovery outcome.
 //
-// Platform controller resources (eshu-hq/eshu-collector-kubernetes-live#48,
-// platform_resources.go) add one more kind, platform_resource, for Argo CD
+// Platform controller resources (platform_resources.go) add one more kind,
+// platform_resource, for Argo CD
 // AppProjects, Crossplane Configurations, ProviderConfigs and dynamic
 // Claims/XRs, Karpenter NodePools and EC2NodeClasses, and Grafana Operator
 // dashboards and folders. Each fact carries identity, labels, condition type,

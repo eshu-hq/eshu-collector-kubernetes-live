@@ -18,8 +18,8 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
-// The host-owned scope cursor (eshu-hq/eshu#13386) is a Class D canonical
-// snapshot-digest cursor here (Release E step 1). Every claim still lists the
+// The host-owned scope cursor is a Class D canonical
+// snapshot-digest cursor here. Every claim still lists the
 // whole cluster; the cursor value is the snapshot's canonical FreshnessHint
 // ("complete:<sha256>" over sorted fact keys and payloads, timestamps and
 // run-scoped IDs excluded). A guard-matching cursor equal to the new digest
