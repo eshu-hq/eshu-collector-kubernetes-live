@@ -60,6 +60,7 @@ fails closed without naming the key.
 | `config.aws.assume_role.external_id` | With `assume_role` | None | External ID for `sts:AssumeRole` (never logged or emitted) |
 | `config.eks.cluster_name` | With `config.aws` | None | EKS cluster name |
 | `config.platform_resources.<family>` | No | `true` | Toggle `argocd`, `crossplane`, `karpenter`, or `grafana` |
+| `config.platform_resources.crossplane_managed_resources` | No | Empty | `<group>/<resource>` allowlist for bounded managed-resource `GET`s from Composite `resourceRefs` (empty makes no calls) |
 | `config.cassette_file` | Alternative | None | Recorded snapshot to replay (cannot mix with live targets) |
 | `config.limits.max_records_per_claim` | No | `50000` | Max facts per claim (ceiling `1000000`) |
 | `config.limits.max_payload_bytes` | No | `1048576` | Max bytes per fact payload (ceiling `16 MiB`) |
@@ -77,7 +78,10 @@ Limits accept `snake_case` or `camelCase`; target values win over top-level
   optional `central_assume_role`, `eks:DescribeCluster`, and short-lived
   `k8s-aws-v1` STS bearer tokens. They never fall back to `KUBECONFIG` or
   in-cluster credentials.
-- The live backend issues `list` calls only (no `get`, `watch`, or writes) and
+- The live backend issues `list` calls only (no `watch` or writes), plus one
+  bounded `get` per Composite-referenced Crossplane managed resource the
+  operator allowlisted in `crossplane_managed_resources` (empty by default),
+  and
   never calls the Secrets API. `ConfigMaps` return data on `list`, so only key
   names are kept and values are discarded.
 - Optional CRDs not served by the cluster are skipped silently; forbidden
@@ -173,7 +177,7 @@ Mirrors `spec.emittedFacts` in [manifest.yaml](../manifest.yaml) (27 kinds,
 | `github.com/eshu-hq/eshu-sdk/factschema` | Exact pin in `go.mod` | [go.mod](../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1` (`v1alpha3` cursor extension), `process` adapter | [manifest.yaml](../manifest.yaml), `cursor.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |
-| Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.3.1` | [manifest.yaml](../manifest.yaml) |
+| Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.3.2` | [manifest.yaml](../manifest.yaml) |
 
 ## Release
 

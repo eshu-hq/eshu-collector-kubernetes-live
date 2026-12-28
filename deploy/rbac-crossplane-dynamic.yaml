@@ -29,6 +29,13 @@ rules:
   # - apiGroups: ["platform.example.org"]
   #   resources: ["xdatabases", "databases"]
   #   verbs: ["list"]
+  # Example bounded managed-resource GET: needed only when the target sets
+  # platform_resources.crossplane_managed_resources. Grant `get` on exactly
+  # the allowlisted group/resource pairs, never `list` or `watch`; the
+  # collector reads one object by the name a Composite references.
+  # - apiGroups: ["iam.aws.upbound.io"]
+  #   resources: ["roles"]
+  #   verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

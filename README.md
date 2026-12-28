@@ -35,10 +35,18 @@ Configurations, ProviderConfigs, Claims and composite resources,
 Karpenter NodePools and EC2NodeClasses, and Grafana Operator
 dashboards and folders (metadata only). Each of the four platform
 families can be switched off per target with `platform_resources`.
+When the operator allowlists a Crossplane managed resource (for
+example `iam.aws.upbound.io/roles`) in
+`platform_resources.crossplane_managed_resources`, a managed resource
+a Composite references is also read with a bounded `GET` by name and
+its `status.atProvider.arn` becomes a correlation anchor; the
+allowlist defaults to empty, which makes no such calls.
 
 ## When not to use it
 
-- Don't use it to change a cluster. It only lists objects.
+- Don't use it to change a cluster. It only reads objects (lists, plus
+  bounded named `GET`s for operator-allowlisted Crossplane managed
+  resources).
 - Don't use it to read Secret or ConfigMap contents.
   Those payloads are excluded by design.
 - Don't use one activation for many clusters.
@@ -116,7 +124,7 @@ when using `config.aws.assume_role`).
 ```mermaid
 flowchart LR
     Cred["KUBECONFIG, SA, or EKS STS"] --> Client["client-go adapter"]
-    Client -->|"list only (no Secrets)"| API["Kubernetes API"]
+    Client -->|"list (+ bounded allowlisted GET, no Secrets)"| API["Kubernetes API"]
     API -->|"ok"| Facts["Emit typed facts"]
     API -->|"403 / unserved"| Warn["Partial + warning"]
 ```

@@ -38,6 +38,11 @@ type Adapter struct {
 	// disabledPlatform holds the platform controller families the operator
 	// switched off (WithDisabledPlatformFamilies).
 	disabledPlatform map[string]struct{}
+	// crossplaneManaged holds the operator allowlist of Crossplane managed
+	// resources ("<group>/<resource>") readable with a bounded GET
+	// (WithCrossplaneManagedResources). Nil, the default, makes zero
+	// managed-resource calls.
+	crossplaneManaged map[string]struct{}
 }
 
 // AdapterOption configures an Adapter.
@@ -61,6 +66,29 @@ func WithDisabledPlatformFamilies(families ...string) AdapterOption {
 			a.disabledPlatform[family] = struct{}{}
 		}
 	}
+}
+
+// WithCrossplaneManagedResources sets the operator allowlist of Crossplane
+// managed resources ("<group>/<resource>", already normalized by config
+// validation) the adapter may read with a bounded GET when a Composite
+// references one. Without it the adapter makes zero managed-resource
+// calls. DefaultFactory sets it from the target.
+func WithCrossplaneManagedResources(entries ...string) AdapterOption {
+	return func(a *Adapter) {
+		for _, entry := range entries {
+			if a.crossplaneManaged == nil {
+				a.crossplaneManaged = map[string]struct{}{}
+			}
+			a.crossplaneManaged[entry] = struct{}{}
+		}
+	}
+}
+
+// managedResourceAllowed reports whether group/resource is in the operator
+// allowlist for bounded managed-resource GET collection.
+func (a *Adapter) managedResourceAllowed(group, resource string) bool {
+	_, ok := a.crossplaneManaged[group+"/"+resource]
+	return ok
 }
 
 // platformDisabled reports whether the operator switched family off.

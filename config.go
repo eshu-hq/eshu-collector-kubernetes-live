@@ -291,6 +291,10 @@ func mapTarget(target targetJSON) (kuberneteslive.ClusterTarget, error) {
 	if err != nil {
 		return kuberneteslive.ClusterTarget{}, err
 	}
+	managedResources, err := target.PlatformResources.crossplaneManagedResources()
+	if err != nil {
+		return kuberneteslive.ClusterTarget{}, err
+	}
 	return kuberneteslive.ClusterTarget{
 		ClusterID:       clusterID,
 		DisplayName:     strings.TrimSpace(target.DisplayName),
@@ -302,7 +306,8 @@ func mapTarget(target targetJSON) (kuberneteslive.ClusterTarget, error) {
 		AWS:             awsTarget,
 		EKS:             eksTarget,
 
-		DisabledPlatformFamilies: target.PlatformResources.disabled(),
+		DisabledPlatformFamilies:   target.PlatformResources.disabled(),
+		CrossplaneManagedResources: managedResources,
 	}, nil
 }
 

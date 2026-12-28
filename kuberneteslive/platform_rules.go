@@ -89,13 +89,35 @@ var reservedPlatformResources = stringSet(
 )
 
 // deniedDynamicPlatformResources are core and RBAC resources a dynamic
-// Crossplane resource may never name, whatever its API group.
+// Crossplane resource may never name, whatever its API group. The single
+// exception is "roles" under an Upbound AWS provider-family group
+// (isUpboundAWSManagedGroup): an Upbound IAM Role managed resource
+// (iam.aws.upbound.io/roles) is a cloud resource that merely shares the
+// RBAC plural, and its status.atProvider.arn is the anchor that joins a
+// Crossplane Composite to the IAM role it provisioned. The exception is
+// group-qualified so a Kubernetes RBAC Role claim can never ride it.
 var deniedDynamicPlatformResources = stringSet(
 	"clusterrolebindings", "clusterroles", "configmaps", "horizontalpodautoscalers",
 	"ingresses", "namespaces", "networkpolicies", "nodes", "persistentvolumeclaims",
 	"persistentvolumes", "poddisruptionbudgets", "rolebindings", "roles", "secrets",
 	"serviceaccounts", "services",
 )
+
+// isUpboundAWSManagedGroup reports whether group is an Upbound AWS
+// provider-family API group: a non-empty service prefix before
+// ".aws.upbound.io" (iam.aws.upbound.io) or its namespaced Crossplane v2
+// form ".aws.m.upbound.io" (iam.aws.m.upbound.io). The bare provider group
+// aws.upbound.io serves ProviderConfigs, never a managed resource, so it
+// does not qualify.
+func isUpboundAWSManagedGroup(group string) bool {
+	lower := strings.ToLower(group)
+	for _, suffix := range []string{".aws.upbound.io", ".aws.m.upbound.io"} {
+		if strings.HasSuffix(lower, suffix) && len(lower) > len(suffix) {
+			return true
+		}
+	}
+	return false
+}
 
 // deniedDynamicPlatformGroupRoots are API groups (and their subgroups) the
 // dynamic Crossplane path may never use: Kubernetes built-ins and the other
@@ -178,13 +200,36 @@ func ResolvePlatformKind(family, group, resource, payloadKind string) (string, e
 	if _, reserved := reservedPlatformResources[resource]; reserved {
 		return "", fmt.Errorf("%w: %q", errPlatformDenied, resource)
 	}
-	if _, denied := deniedDynamicPlatformResources[resource]; denied {
+	if _, denied := deniedDynamicPlatformResources[resource]; denied &&
+		(resource != "roles" || !isUpboundAWSManagedGroup(group)) {
 		return "", fmt.Errorf("%w: %q", errPlatformDenied, resource)
 	}
 	if !IsValidPlatformKind(payloadKind) {
 		return "", fmt.Errorf("%w: %q", errPlatformKind, payloadKind)
 	}
 	return payloadKind, nil
+}
+
+// ValidateCrossplaneManagedResource validates one operator allowlist entry
+// for bounded Crossplane managed-resource GET collection and returns it in
+// normalized "<group>/<resource>" form (trimmed, lowercase). An entry is
+// admitted only when the platform rules accept its group and resource for
+// the crossplane family, so a denied resource ("secrets"), a built-in
+// group, or a bare provider group fails closed at config time instead of
+// costing an API call at scan time. The placeholder Kind only exercises
+// the group and resource rules; the served Kind is resolved per reference
+// at collection time.
+func ValidateCrossplaneManagedResource(entry string) (string, error) {
+	normalized := strings.ToLower(strings.TrimSpace(entry))
+	group, resource, found := strings.Cut(normalized, "/")
+	if !found || group == "" || resource == "" || strings.Contains(resource, "/") ||
+		strings.ContainsAny(normalized, " \t\r\n") {
+		return "", fmt.Errorf("crossplane managed resource must be <group>/<resource>: %w", errPlatformGVR)
+	}
+	if _, err := ResolvePlatformKind(PlatformFamilyCrossplane, group, resource, "ManagedResource"); err != nil {
+		return "", err
+	}
+	return group + "/" + resource, nil
 }
 
 // PlatformProviderConfigGroup reports whether group may serve Crossplane
