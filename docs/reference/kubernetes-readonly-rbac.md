@@ -134,5 +134,5 @@ policy; the `ClusterRole` here is the whole grant.
 An EKS target never falls back to `KUBECONFIG` or in-cluster credentials. A
 failed stage (for example `assume_role`, `verify_identity`, or
 `describe_cluster`) returns a retryable error and logs the stage as structured
-JSON on stderr. See [Configuration](configuration.md#credentials-and-least-privilege)
+JSON on stderr. See [Deployment — Credentials and least privilege](../deployment.md#credentials-and-least-privilege)
 for the config fields.

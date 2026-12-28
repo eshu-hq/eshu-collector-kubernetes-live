@@ -5,7 +5,7 @@
 // collector: the client-go adapter behind the kuberneteslive.ClientFactory seam.
 //
 // Provenance: ported from go/internal/collector/kuberneteslive/clientgo/ in
-// eshu-hq/eshu (issue eshu-hq/eshu#8859), with the in-tree
+// eshu-hq/eshu, with the in-tree
 // go/internal/collector/kuberneteslive import rewritten to this module's
 // kuberneteslive package. Nothing else in the mapping changes, so the redaction
 // and parity proofs the emission core carries still describe this adapter.
@@ -15,11 +15,11 @@
 // with fakes. It authenticates read-only through either the in-cluster
 // service account or a kubeconfig file, builds a typed clientset, and
 // implements kuberneteslive.Client by listing the fixed core resource set with
-// bounded pagination. The #39 families (nodes, PVs, PVCs, ConfigMaps,
+// bounded pagination. The core object families (nodes, PVs, PVCs, ConfigMaps,
 // NetworkPolicies, autoscaling/v2 HPAs, policy/v1 PDBs) also degrade a
 // NotFound list (an unserved API) to a partial resource_unavailable result.
 //
-// Optional CRD families (#40: External Secrets, Secrets Store CSI, Gateway
+// Optional CRD families (External Secrets, Secrets Store CSI, Gateway
 // API, Argo CD, Flux) are probed with one per-group-version discovery lookup
 // and listed through a dynamic client (WithDynamicClient; DefaultFactory
 // builds it from the same rest.Config). An unserved family is skipped
@@ -33,7 +33,7 @@
 // provider, and only the top-level key name under spec.provider is read
 // (optional_stores.go).
 //
-// Platform controller resources (#48: Argo CD AppProjects, Crossplane
+// Platform controller resources (Argo CD AppProjects, Crossplane
 // Configurations, ProviderConfigs and XRD-declared Claims and composite
 // resources, Karpenter NodePools and EC2NodeClasses, Grafana Operator
 // dashboards and folders) use the same probe, gap, and pagination rules

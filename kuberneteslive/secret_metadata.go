@@ -23,7 +23,7 @@ import (
 // and encodes what it returns.
 //
 // The seam is deliberately "references in, metadata records out" so that:
-//   - later waves (ExternalSecret target secrets, #40) feed more
+//   - optional CRD providers (such as ExternalSecret target secrets) feed more
 //     SecretReference values into the same pass, and
 //   - a future opt-in live-metadata provider can replace
 //     InferredSecretMetadataProvider without changing the fact schema, the

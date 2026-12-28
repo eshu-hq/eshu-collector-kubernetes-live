@@ -227,7 +227,9 @@ func collectFamily[T any](
 	if err != nil {
 		return err
 	}
-	b.markPartial(ctx, resourceScope, result.Partial, result.Reason)
+	if err := b.markPartial(ctx, resourceScope, result.Partial, result.Reason); err != nil {
+		return err
+	}
 	for _, item := range result.Items {
 		b.indexObject(meta(item))
 		envelope, err := build(fc, item)
