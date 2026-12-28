@@ -109,6 +109,24 @@ The collector refuses to list built-in groups or Secrets even when an XRD
 names them. Skip the file entirely if you do not use Crossplane or have set
 `platform_resources.crossplane: false`.
 
+Managed resources are a third shape, and they are never listed at all. When
+a target sets `platform_resources.crossplane_managed_resources` to an
+explicit `<group>/<resource>` allowlist, the collector reads a managed
+resource a Composite references with a `GET` by name — deduplicated across
+Composites and capped per Composite and per scan — and emits only its
+identity, conditions, and `status.atProvider.arn` as a correlation anchor.
+Grant `get` on exactly the allowlisted pairs (never `list` or `watch`):
+
+```yaml
+- apiGroups: ["iam.aws.upbound.io"]   # the allowlisted group
+  resources: ["roles"]                # the allowlisted resource
+  verbs: ["get"]
+```
+
+The allowlist defaults to empty, which makes zero managed-resource calls. A
+`get` left ungranted is a `crossplane_managed_resources` forbidden warning,
+not a failed claim.
+
 ## Amazon EKS targets
 
 A target with `aws` and `eks` blocks reaches the cluster without a kubeconfig.

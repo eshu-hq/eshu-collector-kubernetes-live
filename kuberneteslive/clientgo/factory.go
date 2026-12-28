@@ -77,7 +77,9 @@ func DefaultFactory(getenv func(string) string, opts ...FactoryOption) kubernete
 		}
 		// No ping here: the source issues the single recorded PingReadOnly
 		// right after the factory returns, so readiness stays one API call.
-		return NewAdapter(clientset, WithDynamicClient(dynamicClient), WithDisabledPlatformFamilies(target.DisabledPlatformFamilies...)), nil
+		return NewAdapter(clientset, WithDynamicClient(dynamicClient),
+			WithDisabledPlatformFamilies(target.DisabledPlatformFamilies...),
+			WithCrossplaneManagedResources(target.CrossplaneManagedResources...)), nil
 	})
 }
 

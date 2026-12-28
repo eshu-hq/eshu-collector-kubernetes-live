@@ -109,6 +109,10 @@ type OptionalResources struct {
 	// (the ProviderResolution* values) for operator logs. Nil when no
 	// ExternalSecret needed one.
 	ProviderResolutions map[string]int
+	// ManagedResources counts bounded Crossplane managed-resource GET
+	// outcomes for operator logs. Nil when the operator allowlist is
+	// empty, the default, so no managed-resource call was made.
+	ManagedResources *CrossplaneManagedResourceStats
 }
 
 // OptionalResourceGap is one family the snapshot could not read fully.
@@ -242,6 +246,7 @@ func (b *generationBuilder) collectOptionalResources(ctx context.Context, client
 	}
 	b.logOptionalProbes(ctx, resources.Probes)
 	b.logProviderResolutions(ctx, resources.ProviderResolutions)
+	b.logManagedResources(ctx, resources.ManagedResources)
 	for _, gap := range resources.Gaps {
 		if err := b.markPartial(ctx, gap.ResourceScope, true, gap.Reason); err != nil {
 			return err

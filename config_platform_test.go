@@ -47,6 +47,56 @@ func TestResolveTargetPlatformFamiliesCanBeSwitchedOff(t *testing.T) {
 	}
 }
 
+// TestResolveTargetCrossplaneManagedResources proves the bounded
+// managed-resource GET allowlist defaults to empty and normalizes valid
+// entries (lowercase, trimmed, deduplicated, sorted).
+func TestResolveTargetCrossplaneManagedResources(t *testing.T) {
+	t.Parallel()
+
+	target, _, err := resolveTarget(validLiveTargetConfig(), liveScopeID(t))
+	if err != nil {
+		t.Fatalf("resolveTarget() error = %v", err)
+	}
+	if len(target.CrossplaneManagedResources) != 0 {
+		t.Fatalf("default allowlist = %v, want empty", target.CrossplaneManagedResources)
+	}
+
+	target, _, err = resolveTarget(platformConfig(map[string]any{
+		"crossplane_managed_resources": []any{" IAM.AWS.UPBOUND.IO/Roles ", "iam.aws.upbound.io/roles", "s3.aws.upbound.io/buckets"},
+	}), liveScopeID(t))
+	if err != nil {
+		t.Fatalf("resolveTarget() error = %v", err)
+	}
+	if got := strings.Join(target.CrossplaneManagedResources, ","); got != "iam.aws.upbound.io/roles,s3.aws.upbound.io/buckets" {
+		t.Fatalf("allowlist = %q, want normalized, deduplicated, sorted", got)
+	}
+}
+
+// TestResolveTargetCrossplaneManagedResourcesFailClosed proves a malformed
+// or denied allowlist entry rejects the config without echoing the entry.
+func TestResolveTargetCrossplaneManagedResourcesFailClosed(t *testing.T) {
+	t.Parallel()
+
+	for name, block := range map[string]any{
+		"no slash":       map[string]any{"crossplane_managed_resources": []any{"SECRET-noslash"}},
+		"denied secrets": map[string]any{"crossplane_managed_resources": []any{"iam.aws.upbound.io/secrets"}},
+		"rbac roles":     map[string]any{"crossplane_managed_resources": []any{"rbac.authorization.k8s.io/roles"}},
+		"bare aws group": map[string]any{"crossplane_managed_resources": []any{"aws.upbound.io/roles"}},
+		"empty entry":    map[string]any{"crossplane_managed_resources": []any{""}},
+		"non-string":     map[string]any{"crossplane_managed_resources": []any{float64(42)}},
+		"not a list":     map[string]any{"crossplane_managed_resources": "iam.aws.upbound.io/roles"},
+	} {
+		_, _, err := resolveTarget(platformConfig(block), liveScopeID(t))
+		if err == nil {
+			t.Errorf("%s: resolveTarget() error = nil, want rejection", name)
+			continue
+		}
+		if strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("%s: rejection echoes the entry: %v", name, err)
+		}
+	}
+}
+
 // TestResolveTargetPlatformFamiliesFailClosed proves an unknown family or a
 // non-boolean value is rejected without echoing the key or value.
 func TestResolveTargetPlatformFamiliesFailClosed(t *testing.T) {

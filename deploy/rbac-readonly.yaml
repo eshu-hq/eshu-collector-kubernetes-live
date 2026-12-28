@@ -1,8 +1,11 @@
 # Read-only RBAC for the Eshu Kubernetes live collector.
 #
-# Every rule below is `list`: the collector never calls get, watch, or any
-# write verb, and it never touches Secrets. Apply it to the cluster the
-# collector reads, then bind the identity the collector runs as:
+# Every rule below is `list`: the collector never calls watch or any write
+# verb, and it never touches Secrets. The one `get` it can make — a bounded
+# read of an operator-allowlisted Crossplane managed resource — is granted
+# separately in deploy/rbac-crossplane-dynamic.yaml and is off by default.
+# Apply it to the cluster the collector reads, then bind the identity the
+# collector runs as:
 #
 #   kubectl apply -f deploy/rbac-readonly.yaml
 #

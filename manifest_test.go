@@ -161,8 +161,8 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	if strings.TrimSpace(manifest.Metadata.Version) == "" {
 		t.Fatal("manifest missing metadata version")
 	}
-	if manifest.Metadata.Version != "0.3.1" {
-		t.Fatalf("metadata.version = %q, want 0.3.1", manifest.Metadata.Version)
+	if manifest.Metadata.Version != "0.3.2" {
+		t.Fatalf("metadata.version = %q, want 0.3.2", manifest.Metadata.Version)
 	}
 	// The floor excludes pre-#13386 core v0.1.0, which fails closed on the
 	// additive top-level "cursor" result key this release emits.

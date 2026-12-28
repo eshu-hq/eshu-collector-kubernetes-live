@@ -104,6 +104,20 @@ config:
 #       karpenter: false
 #       grafana: true
 #
+# Crossplane managed resources are never listed. To also read the managed
+# resources a Composite references (spec.resourceRefs on Crossplane v1,
+# spec.crossplane.resourceRefs on v2), allowlist each one explicitly as
+# <group>/<resource>. The collector then reads it with a bounded GET by
+# name (deduplicated, capped per Composite and per scan) and emits its
+# status.atProvider.arn as a correlation anchor; nothing else under spec
+# or status is read. The identity needs `get` on exactly the allowlisted
+# group/resource (see deploy/rbac-crossplane-dynamic.yaml). Omitted or
+# empty, the default, makes zero managed-resource calls:
+#
+#     platform_resources:
+#       crossplane_managed_resources:
+#         - iam.aws.upbound.io/roles
+#
 # Cassette replay (alternative to the live target above; the two forms are
 # mutually exclusive). The claim replays the one recorded scope whose scope id
 # matches the claim, with no cluster backend and no credentials. Keep the

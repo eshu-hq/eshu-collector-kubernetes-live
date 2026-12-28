@@ -131,6 +131,13 @@ type ClusterTarget struct {
 	// Empty, the default, collects every family the cluster serves. A
 	// disabled family is never probed, listed, or emitted.
 	DisabledPlatformFamilies []string
+	// CrossplaneManagedResources is the operator allowlist of Crossplane
+	// managed resources ("<group>/<resource>", normalized by
+	// ValidateCrossplaneManagedResource) the collector may read with a
+	// bounded GET when a Composite references one. Empty, the default,
+	// makes zero managed-resource calls: a managed resource is fetched
+	// only when the operator names its group and resource here.
+	CrossplaneManagedResources []string
 }
 
 // AWSTarget is the AWS identity a target uses to reach its EKS cluster. It

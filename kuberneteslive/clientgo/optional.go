@@ -95,6 +95,10 @@ type optionalRun struct {
 	// pending are the ExternalSecrets awaiting store provider resolution
 	// (optional_stores.go).
 	pending []pendingProvider
+	// managed accumulates Composite managed-resource references for the
+	// bounded GET pass (optional_platform_managed.go). Nil until the
+	// first Composite is noted with a non-empty operator allowlist.
+	managed *managedRunState
 }
 
 // gvLookup is one cached discovery answer.

@@ -6,6 +6,7 @@ package kuberneteslive
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"regexp"
 	"strings"
@@ -41,16 +42,17 @@ const (
 // resources share two fixed scopes: a scope never carries a group, plural, or
 // Kind from the cluster.
 const (
-	ResourceScopeAppProjects               = "appprojects"
-	ResourceScopeCrossplaneConfigurations  = "configurations"
-	ResourceScopeCrossplaneProviderConfigs = "providerconfigs"
-	ResourceScopeCrossplaneXRDs            = "compositeresourcedefinitions"
-	ResourceScopeCrossplaneClaims          = "crossplane_claims"
-	ResourceScopeCrossplaneComposites      = "crossplane_composites"
-	ResourceScopeNodePools                 = "nodepools"
-	ResourceScopeEC2NodeClasses            = "ec2nodeclasses"
-	ResourceScopeGrafanaDashboards         = "grafanadashboards"
-	ResourceScopeGrafanaFolders            = "grafanafolders"
+	ResourceScopeAppProjects                = "appprojects"
+	ResourceScopeCrossplaneConfigurations   = "configurations"
+	ResourceScopeCrossplaneProviderConfigs  = "providerconfigs"
+	ResourceScopeCrossplaneXRDs             = "compositeresourcedefinitions"
+	ResourceScopeCrossplaneClaims           = "crossplane_claims"
+	ResourceScopeCrossplaneComposites       = "crossplane_composites"
+	ResourceScopeCrossplaneManagedResources = "crossplane_managed_resources"
+	ResourceScopeNodePools                  = "nodepools"
+	ResourceScopeEC2NodeClasses             = "ec2nodeclasses"
+	ResourceScopeGrafanaDashboards          = "grafanadashboards"
+	ResourceScopeGrafanaFolders             = "grafanafolders"
 )
 
 // PlatformResourceObject is the metadata-only view of one platform custom
@@ -64,10 +66,55 @@ type PlatformResourceObject struct {
 	Family     string
 	Kind       string
 	Conditions []ConditionSummary
-	ArgoCD     *PlatformArgoCDSummary
-	Crossplane *PlatformCrossplaneSummary
-	Karpenter  *PlatformKarpenterSummary
-	Grafana    *PlatformGrafanaSummary
+	// CorrelationAnchors are extra join keys emitted beside the object ID
+	// in the fact's correlation_anchors. A Crossplane managed resource
+	// carries its cloud ARN (status.atProvider.arn) here; every other
+	// platform resource leaves it empty.
+	CorrelationAnchors []string
+	ArgoCD             *PlatformArgoCDSummary
+	Crossplane         *PlatformCrossplaneSummary
+	Karpenter          *PlatformKarpenterSummary
+	Grafana            *PlatformGrafanaSummary
+}
+
+// Managed-resource skip reasons, counted in
+// CrossplaneManagedResourceStats.Skipped for operator logs.
+const (
+	// ManagedResourceSkipNotAllowlisted means the referenced
+	// group/resource is not in the operator allowlist, so no GET was made.
+	ManagedResourceSkipNotAllowlisted = "not_allowlisted"
+	// ManagedResourceSkipForbidden means the identity may not GET the
+	// referenced managed resource (or discovery for its group forbade it).
+	ManagedResourceSkipForbidden = "forbidden"
+	// ManagedResourceSkipNotFound means the referenced managed resource no
+	// longer exists.
+	ManagedResourceSkipNotFound = "not_found"
+	// ManagedResourceSkipCapExceeded means a per-Composite or per-scan cap
+	// stopped the reference from being fetched.
+	ManagedResourceSkipCapExceeded = "cap_exceeded"
+	// ManagedResourceSkipInvalidRef means the reference could not be
+	// resolved to a served, platform-accepted resource.
+	ManagedResourceSkipInvalidRef = "invalid_ref"
+	// ManagedResourceSkipFetchFailed means the GET or its discovery failed
+	// for a reason other than forbidden or not found.
+	ManagedResourceSkipFetchFailed = "fetch_failed"
+)
+
+// CrossplaneManagedResourceStats counts one scan's bounded managed-resource
+// GET outcomes. It is reported only when the operator allowlist is
+// non-empty.
+type CrossplaneManagedResourceStats struct {
+	// RefsSeen counts every resourceRefs entry read from a Composite,
+	// duplicates and over-cap entries included.
+	RefsSeen int
+	// Fetched counts managed resources read with a successful GET.
+	Fetched int
+	// ARNAnchored counts fetched resources whose status.atProvider.arn
+	// was an AWS ARN emitted as a correlation anchor.
+	ARNAnchored int
+	// Skipped counts references not fetched, by ManagedResourceSkip*
+	// reason, counted once per unique reference (per entry past a cap).
+	Skipped map[string]int
 }
 
 // PlatformArgoCDSummary is the metadata-only view of an AppProject. Roles
@@ -133,7 +180,7 @@ func NewPlatformResourceEnvelope(fc ObjectFactContext, object PlatformResourceOb
 			Family: object.Family, Kind: kind,
 			Labels:             sortedStringMap(object.Meta.Labels),
 			Conditions:         conditionSummaries(object.Conditions),
-			CorrelationAnchors: anchors(base.objectID),
+			CorrelationAnchors: anchors(base.objectID, object.CorrelationAnchors...),
 		}
 		switch object.Family {
 		case PlatformFamilyArgoCD:
@@ -268,6 +315,29 @@ func grafanaSummary(in *PlatformGrafanaSummary) *kuberneteslivev1.PlatformResour
 		return nil
 	}
 	return out
+}
+
+// logManagedResources writes one structured line with the bounded
+// managed-resource GET counts, so an operator can tell how many referenced
+// managed resources were read, ARN-anchored, or skipped (and why) without
+// decoding facts.
+func (b *generationBuilder) logManagedResources(ctx context.Context, stats *CrossplaneManagedResourceStats) {
+	if b.source == nil || b.source.Logger == nil || stats == nil {
+		return
+	}
+	b.source.Logger.InfoContext(ctx, "kubernetes live crossplane managed resource fetch",
+		slog.String("phase", "discovery"),
+		slog.String("cluster_id", b.target.ClusterID),
+		slog.Int("refs_seen", stats.RefsSeen),
+		slog.Int("fetched", stats.Fetched),
+		slog.Int("arn_anchored", stats.ARNAnchored),
+		slog.Int(ManagedResourceSkipNotAllowlisted, stats.Skipped[ManagedResourceSkipNotAllowlisted]),
+		slog.Int(ManagedResourceSkipForbidden, stats.Skipped[ManagedResourceSkipForbidden]),
+		slog.Int(ManagedResourceSkipNotFound, stats.Skipped[ManagedResourceSkipNotFound]),
+		slog.Int(ManagedResourceSkipCapExceeded, stats.Skipped[ManagedResourceSkipCapExceeded]),
+		slog.Int(ManagedResourceSkipInvalidRef, stats.Skipped[ManagedResourceSkipInvalidRef]),
+		slog.Int(ManagedResourceSkipFetchFailed, stats.Skipped[ManagedResourceSkipFetchFailed]),
+	)
 }
 
 // appendPlatformResources emits one fact per platform resource and indexes

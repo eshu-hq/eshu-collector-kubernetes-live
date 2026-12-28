@@ -6,6 +6,7 @@ package clientgo
 import (
 	"math"
 	"sort"
+	"strings"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
@@ -131,6 +132,22 @@ func fillComposite(object *kuberneteslive.PlatformResourceObject, obj map[string
 	object.Crossplane = &kuberneteslive.PlatformCrossplaneSummary{
 		ClaimRefName:    firstNonEmpty(nestedString(obj, "spec", "claimRef", "name"), nestedString(obj, "spec", "crossplane", "claimRef", "name")),
 		ProviderRefName: nestedString(obj, "spec", "providerConfigRef", "name"),
+	}
+}
+
+// fillManagedResource reads exactly one leaf of a Crossplane managed
+// resource: status.atProvider.arn. The ARN becomes a correlation anchor
+// only when it is provably an AWS ARN (aws, aws-cn, or aws-us-gov
+// partition); anything else is ignored. spec.forProvider and every other
+// status.atProvider field are never read: provider payloads routinely
+// carry policy documents and provider-internal identifiers.
+func fillManagedResource(object *kuberneteslive.PlatformResourceObject, obj map[string]any) {
+	arn := strings.TrimSpace(nestedString(obj, "status", "atProvider", "arn"))
+	for _, prefix := range []string{"arn:aws:", "arn:aws-cn:", "arn:aws-us-gov:"} {
+		if strings.HasPrefix(arn, prefix) {
+			object.CorrelationAnchors = []string{arn}
+			return
+		}
 	}
 }
 

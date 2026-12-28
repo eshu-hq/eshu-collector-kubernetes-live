@@ -297,6 +297,7 @@ func (r *optionalRun) collectCrossplaneComposites(ctx context.Context) error {
 				fillClaim(&object, item.Object)
 			} else {
 				fillComposite(&object, item.Object)
+				r.noteManagedRefs(item.Object)
 			}
 			r.out.PlatformResources = append(r.out.PlatformResources, object)
 		})
@@ -304,5 +305,5 @@ func (r *optionalRun) collectCrossplaneComposites(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return r.collectManagedResources(ctx)
 }
