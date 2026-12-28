@@ -186,19 +186,50 @@ func TestGitOpsApplicationMappers(t *testing.T) {
 	multi := argoApplicationObject(meta, map[string]any{
 		"spec": map[string]any{
 			"sources": []any{
-				map[string]any{"repoURL": "https://github.com/org/values.git", "ref": "values"},
+				map[string]any{"repoURL": "https://github.com/org/values.git", "ref": "values", "helm": map[string]any{"values": "password: never-read"}},
 				map[string]any{"repoURL": "https://charts.example.test", "chart": "web", "targetRevision": "1.2.3"},
+				map[string]any{"repoURL": "https://github.com/org/app.git", "path": "deploy", "targetRevision": "main"},
 			},
-			"destination": map[string]any{"server": "https://kubernetes.default.svc", "namespace": "shop"},
+			"destination": map[string]any{"server": "https://kubernetes.default.svc", "namespace": "shop", "name": "in-cluster"},
 		},
-		"status": map[string]any{"sync": map[string]any{"status": "OutOfSync", "revisions": []any{"aaa", "1.2.3"}}},
+		"status": map[string]any{"sync": map[string]any{"status": "OutOfSync", "revisions": []any{"aaa", "1.2.3", "bbb"}}},
 	})
 	if multi.RepoURL != "https://charts.example.test" || multi.Chart != "web" || multi.SyncedRevision != "1.2.3" || multi.SyncStatus != "OutOfSync" {
 		t.Fatalf("multi-source app = %+v, want the chart source and its revision", multi)
 	}
+	// Sources carries every spec.sources entry (the values ref source the
+	// scalar selection skips included), and destination.name is mapped.
+	wantSources := []kuberneteslive.GitOpsSourceObject{
+		{RepoURL: "https://github.com/org/values.git", Ref: "values"},
+		{RepoURL: "https://charts.example.test", Chart: "web", TargetRevision: "1.2.3"},
+		{RepoURL: "https://github.com/org/app.git", Path: "deploy", TargetRevision: "main"},
+	}
+	if !reflect.DeepEqual(multi.Sources, wantSources) {
+		t.Fatalf("multi-source Sources =\n%+v\nwant\n%+v", multi.Sources, wantSources)
+	}
+	if multi.DestinationName != "in-cluster" || multi.DestinationServer != "https://kubernetes.default.svc" {
+		t.Fatalf("multi-source destination = name %q server %q", multi.DestinationName, multi.DestinationServer)
+	}
 	fallback := argoApplicationObject(meta, map[string]any{"spec": map[string]any{"sources": []any{map[string]any{"repoURL": "https://github.com/org/only.git"}}}})
 	if fallback.RepoURL != "https://github.com/org/only.git" {
 		t.Fatalf("fallback source = %+v", fallback)
+	}
+	if !reflect.DeepEqual(fallback.Sources, []kuberneteslive.GitOpsSourceObject{{RepoURL: "https://github.com/org/only.git"}}) {
+		t.Fatalf("fallback Sources = %+v, want the single spec.sources entry", fallback.Sources)
+	}
+	// A legacy spec.source application has no spec.sources: Sources stays nil.
+	legacy := argoApplicationObject(meta, map[string]any{"spec": map[string]any{
+		"source":      map[string]any{"repoURL": "https://github.com/org/repo.git", "path": "deploy"},
+		"destination": map[string]any{"server": "https://eks-spoke.example.com", "name": "spoke", "namespace": "shop"},
+	}})
+	if legacy.Sources != nil || legacy.RepoURL != "https://github.com/org/repo.git" || legacy.Path != "deploy" {
+		t.Fatalf("legacy app = %+v, want scalar source only and nil Sources", legacy)
+	}
+	if legacy.DestinationName != "spoke" || legacy.DestinationServer != "https://eks-spoke.example.com" {
+		t.Fatalf("legacy destination = name %q server %q", legacy.DestinationName, legacy.DestinationServer)
+	}
+	if got := argoSources(map[string]any{"sources": []any{"not-an-object"}}); got != nil {
+		t.Fatalf("argoSources(non-object entries) = %+v, want nil", got)
 	}
 	if empty := argoApplicationObject(meta, map[string]any{}); empty.RepoURL != "" || empty.ControllerKind != controllerArgoCD {
 		t.Fatalf("empty app = %+v", empty)

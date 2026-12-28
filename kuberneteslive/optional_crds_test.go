@@ -176,7 +176,15 @@ func TestOptionalCRDFactsCarryMappedFields(t *testing.T) {
 
 	app := payloadNamed(t, envelopes, KubernetesGitOpsApplicationFactKind, "checkout")
 	wantField(t, app, "repo_url", "https://github.com/org/repo.git")
+	// A legacy single-source app reports its redacted scalar repo URL as the
+	// only source_repo_urls entry and carries no sources list. Its
+	// destination is the canonical in-cluster server, so the destination
+	// cluster is this collector's own cluster.
+	wantField(t, app, "source_repo_urls", []string{"https://github.com/org/repo.git"})
+	wantField(t, app, "sources", nil)
 	wantField(t, app, "destination_server", "https://kubernetes.default.svc")
+	wantField(t, app, "destination_name", nil)
+	wantField(t, app, "destination_cluster_id", "cluster-freshness-1")
 	wantField(t, app, "synced_revision", "0123abc")
 	wantField(t, app, "health_status", "Healthy")
 	wantField(t, app, "project", "default")
@@ -354,6 +362,10 @@ func TestFreshnessHintCoversOptionalCRDKinds(t *testing.T) {
 		"store provider":  func(c *fakeClient) { c.optional.ExternalSecrets[0].Provider = "vault" },
 		"route hostname":  func(c *fakeClient) { c.optional.GatewayRoutes[0].Hostnames = []string{"other.example.test"} },
 		"synced revision": func(c *fakeClient) { c.optional.GitOpsApplications[0].SyncedRevision = "fedcba9" },
+		"gitops source": func(c *fakeClient) {
+			c.optional.GitOpsApplications[0].Sources = []GitOpsSourceObject{{RepoURL: "https://github.com/org/values.git", Ref: "values"}}
+		},
+		"destination name": func(c *fakeClient) { c.optional.GitOpsApplications[0].DestinationName = "in-cluster" },
 	} {
 		client := coreObjectsClient()
 		mutate(client)

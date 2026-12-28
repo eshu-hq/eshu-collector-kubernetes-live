@@ -10,7 +10,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.2
 	github.com/aws/smithy-go v1.31.2
 	github.com/eshu-hq/eshu-sdk/collector v0.3.0
-	github.com/eshu-hq/eshu-sdk/factschema v0.2.0
+	github.com/eshu-hq/eshu-sdk/factschema v0.3.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
 	gopkg.in/yaml.v3 v3.0.1

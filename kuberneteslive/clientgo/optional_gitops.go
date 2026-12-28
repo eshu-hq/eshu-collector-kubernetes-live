@@ -66,8 +66,33 @@ func argoSource(spec map[string]any) (map[string]any, int) {
 	return nil, -1
 }
 
+// argoSources maps every entry of spec.sources, in declaration order, to
+// the neutral source view. Only the five source coordinates are read; Helm
+// values, parameters, and plugin settings on a source are never read. An
+// absent or empty spec.sources yields nil so a single-source application
+// carries no Sources at all.
+func argoSources(spec map[string]any) []kuberneteslive.GitOpsSourceObject {
+	entries := nestedMaps(spec, "sources")
+	if len(entries) == 0 {
+		return nil
+	}
+	out := make([]kuberneteslive.GitOpsSourceObject, 0, len(entries))
+	for _, entry := range entries {
+		out = append(out, kuberneteslive.GitOpsSourceObject{
+			RepoURL:        nestedString(entry, "repoURL"),
+			Path:           nestedString(entry, "path"),
+			Chart:          nestedString(entry, "chart"),
+			TargetRevision: nestedString(entry, "targetRevision"),
+			Ref:            nestedString(entry, "ref"),
+		})
+	}
+	return out
+}
+
 // argoSpecObject maps the source, destination, and project of an Argo CD
-// Application spec (or ApplicationSet template spec).
+// Application spec (or ApplicationSet template spec). The scalar source
+// fields keep the argoSource selection for single-source readers; Sources
+// additionally carries every spec.sources entry for multi-source readers.
 func argoSpecObject(meta kuberneteslive.ObjectMeta, spec map[string]any) (kuberneteslive.GitOpsApplicationObject, int) {
 	source, index := argoSource(spec)
 	return kuberneteslive.GitOpsApplicationObject{
@@ -77,8 +102,10 @@ func argoSpecObject(meta kuberneteslive.ObjectMeta, spec map[string]any) (kubern
 		Path:                 nestedString(source, "path"),
 		Chart:                nestedString(source, "chart"),
 		TargetRevision:       nestedString(source, "targetRevision"),
+		Sources:              argoSources(spec),
 		DestinationServer:    nestedString(spec, "destination", "server"),
 		DestinationNamespace: nestedString(spec, "destination", "namespace"),
+		DestinationName:      nestedString(spec, "destination", "name"),
 		Project:              nestedString(spec, "project"),
 	}, index
 }

@@ -13,8 +13,6 @@ import (
 
 	sdkfactschema "github.com/eshu-hq/eshu-sdk/factschema"
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
-
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/redact"
 )
 
 // Optional CRD facts (eshu-hq/eshu-collector-kubernetes-live#40): the neutral
@@ -188,21 +186,43 @@ type GatewayBackendRefSummary struct {
 	Port, Weight                 *int32
 }
 
+// GitOpsSourceObject is one declared source of a GitOps application (one
+// entry of Argo CD spec.sources). URLs are raw here and sanitized by
+// redact.RepoURL at emission.
+type GitOpsSourceObject struct {
+	RepoURL        string
+	Path           string
+	Chart          string
+	TargetRevision string
+	Ref            string
+}
+
 // GitOpsApplicationObject is the metadata-only view of one Argo CD
 // Application or ApplicationSet, or Flux Kustomization or HelmRelease. URLs
 // are raw here and sanitized by redact.RepoURL at emission.
 type GitOpsApplicationObject struct {
-	Meta                 ObjectMeta
-	ControllerKind       string
-	RepoURL              string
-	Path                 string
-	Chart                string
-	TargetRevision       string
+	Meta           ObjectMeta
+	ControllerKind string
+	RepoURL        string
+	Path           string
+	Chart          string
+	TargetRevision string
+	// Sources are every declared source of a multi-source application
+	// (Argo CD spec.sources), in declaration order.
+	Sources              []GitOpsSourceObject
 	SyncedRevision       string
 	SyncStatus           string
 	HealthStatus         string
 	DestinationServer    string
 	DestinationNamespace string
+	// DestinationName is the named destination cluster (Argo CD
+	// spec.destination.name).
+	DestinationName string
+	// DestinationClusterID is the operator-declared identity of the
+	// destination cluster when the adapter already knows it. When empty,
+	// emission derives it only for the in-cluster destination (see
+	// optional_gitops.go); an external cluster is never guessed.
+	DestinationClusterID string
 	TrackingID           string
 	Project              string
 }
@@ -420,36 +440,6 @@ func gatewayBackendRefs(refs []GatewayBackendRefSummary) []kuberneteslivev1.Gate
 		})
 	}
 	return out
-}
-
-// NewGitOpsApplicationEnvelope builds the kubernetes_live.gitops_application
-// fact. RepoURL and DestinationServer pass redact.RepoURL, which strips
-// userinfo, the whole query string, the fragment, and path matrix parameters,
-// so an embedded token never reaches a fact. Chart passes it too, always: a
-// Flux HelmRelease chart can be an `oci://` reference, a bare registry path,
-// or an encoded `%40` userinfo shape, and a bare chart name (`redis`,
-// `./charts/redis`) comes back from RepoURL unchanged.
-func NewGitOpsApplicationEnvelope(fc ObjectFactContext, application GitOpsApplicationObject) (Envelope, error) {
-	return fc.objectEnvelope(application.Meta, KubernetesGitOpsApplicationFactKind, func(base objectBase) (map[string]any, error) {
-		return sdkfactschema.EncodeKubernetesLiveGitOpsApplication(kuberneteslivev1.GitOpsApplication{
-			ObjectID: base.objectID, ClusterID: base.clusterID, Namespace: base.namespace,
-			Name: base.name, UID: base.uid, GroupVersionResource: base.gvr,
-			ControllerKind:       optionalString(application.ControllerKind),
-			RepoURL:              optionalString(redact.RepoURL(application.RepoURL)),
-			Path:                 optionalString(application.Path),
-			Chart:                optionalString(redact.RepoURL(application.Chart)),
-			TargetRevision:       optionalString(application.TargetRevision),
-			SyncedRevision:       optionalString(application.SyncedRevision),
-			SyncStatus:           optionalString(application.SyncStatus),
-			HealthStatus:         optionalString(application.HealthStatus),
-			DestinationServer:    optionalString(redact.RepoURL(application.DestinationServer)),
-			DestinationNamespace: optionalString(application.DestinationNamespace),
-			TrackingID:           optionalString(application.TrackingID),
-			Project:              optionalString(application.Project),
-			Labels:               sortedStringMap(application.Meta.Labels),
-			CorrelationAnchors:   anchors(base.objectID, application.TrackingID),
-		})
-	})
 }
 
 // joinKey joins parts with NUL so no part can collide with another.
