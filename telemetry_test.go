@@ -130,7 +130,7 @@ func TestHandleEmitsLiveTelemetryWithExplicitBoundsAndClosedLabels(t *testing.T)
 	}
 
 	var sawDuration bool
-	wantBounds := SnapshotDurationBuckets()
+	wantBounds := []float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300}
 	for _, h := range result.Telemetry.Histograms {
 		if !strings.HasPrefix(h.Name, MetricsPrefix) {
 			t.Errorf("histogram %q lacks prefix %q", h.Name, MetricsPrefix)

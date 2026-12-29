@@ -143,11 +143,12 @@ func TestRunClaimW3CTraceparentJoinsSnapshotAndEKSAuthSpans(t *testing.T) {
 				t.Fatalf("Result.Telemetry.Validate() error = %v", err)
 			}
 			var sawHist bool
+			wantBounds := []float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300}
 			for _, h := range result.Telemetry.Histograms {
 				if h.Name == collector.MetricSnapshotDurationSeconds {
 					sawHist = true
-					if !slices.Equal(h.Bounds, collector.SnapshotDurationBuckets()) {
-						t.Fatalf("histogram bounds = %v, want %v", h.Bounds, collector.SnapshotDurationBuckets())
+					if !slices.Equal(h.Bounds, wantBounds) {
+						t.Fatalf("histogram bounds = %v, want %v", h.Bounds, wantBounds)
 					}
 				}
 			}
