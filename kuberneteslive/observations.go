@@ -13,8 +13,12 @@ import (
 // posture.go in this package.
 
 func (b *generationBuilder) collectServiceAccounts(ctx context.Context, client Client) error {
-	result, err := client.ListServiceAccounts(ctx)
-	if err != nil {
+	var result ListResult[ServiceAccountObject]
+	if err := b.recordListCall(ctx, ResourceScopeServiceAccounts, func(ctx context.Context) error {
+		var listErr error
+		result, listErr = client.ListServiceAccounts(ctx)
+		return listErr
+	}); err != nil {
 		return err
 	}
 	if err := b.markPartial(ctx, ResourceScopeServiceAccounts, result.Partial, result.Reason); err != nil {
@@ -39,8 +43,12 @@ func (b *generationBuilder) collectRBAC(ctx context.Context, client Client) erro
 		{ResourceScopeClusterRoles, client.ListClusterRoles},
 	}
 	for _, entry := range roleLists {
-		result, err := entry.list(ctx)
-		if err != nil {
+		var result ListResult[RBACRoleObject]
+		if err := b.recordListCall(ctx, entry.resourceScope, func(ctx context.Context) error {
+			var listErr error
+			result, listErr = entry.list(ctx)
+			return listErr
+		}); err != nil {
 			return err
 		}
 		if err := b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason); err != nil {
@@ -61,8 +69,12 @@ func (b *generationBuilder) collectRBAC(ctx context.Context, client Client) erro
 		{ResourceScopeClusterRoleBindings, client.ListClusterRoleBindings},
 	}
 	for _, entry := range bindingLists {
-		result, err := entry.list(ctx)
-		if err != nil {
+		var result ListResult[RBACBindingObject]
+		if err := b.recordListCall(ctx, entry.resourceScope, func(ctx context.Context) error {
+			var listErr error
+			result, listErr = entry.list(ctx)
+			return listErr
+		}); err != nil {
 			return err
 		}
 		if err := b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason); err != nil {

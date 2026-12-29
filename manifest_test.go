@@ -201,6 +201,9 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	if strings.TrimSpace(manifest.Spec.Telemetry.MetricsPrefix) == "" {
 		t.Fatal("manifest missing telemetry metrics prefix")
 	}
+	if MetricsPrefix != "eshu_dp_kubernetes_live_" {
+		t.Fatalf("MetricsPrefix = %q, want eshu_dp_kubernetes_live_", MetricsPrefix)
+	}
 	if manifest.Spec.Telemetry.MetricsPrefix != MetricsPrefix {
 		t.Fatalf("metricsPrefix = %q, want %q", manifest.Spec.Telemetry.MetricsPrefix, MetricsPrefix)
 	}

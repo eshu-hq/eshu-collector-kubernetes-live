@@ -115,9 +115,20 @@ func (b *generationBuilder) run(ctx context.Context, client Client) error {
 	return b.emitSecretMetadata(ctx)
 }
 
+func (b *generationBuilder) recordListCall(ctx context.Context, resourceScope string, call func(context.Context) error) error {
+	if b.source == nil {
+		return call(ctx)
+	}
+	return b.source.recordAPICall(ctx, "list_"+resourceScope, call)
+}
+
 func (b *generationBuilder) collectNamespaces(ctx context.Context, client Client) error {
-	result, err := client.ListNamespaces(ctx)
-	if err != nil {
+	var result ListResult[ObjectMeta]
+	if err := b.recordListCall(ctx, ResourceScopeNamespaces, func(ctx context.Context) error {
+		var listErr error
+		result, listErr = client.ListNamespaces(ctx)
+		return listErr
+	}); err != nil {
 		return err
 	}
 	if err := b.markPartial(ctx, ResourceScopeNamespaces, result.Partial, result.Reason); err != nil {
@@ -143,8 +154,12 @@ func (b *generationBuilder) collectNamespaces(ctx context.Context, client Client
 }
 
 func (b *generationBuilder) collectServices(ctx context.Context, client Client) ([]ServiceObject, error) {
-	result, err := client.ListServices(ctx)
-	if err != nil {
+	var result ListResult[ServiceObject]
+	if err := b.recordListCall(ctx, ResourceScopeServices, func(ctx context.Context) error {
+		var listErr error
+		result, listErr = client.ListServices(ctx)
+		return listErr
+	}); err != nil {
 		return nil, err
 	}
 	if err := b.markPartial(ctx, ResourceScopeServices, result.Partial, result.Reason); err != nil {
@@ -188,8 +203,12 @@ func (b *generationBuilder) collectWorkloads(ctx context.Context, client Client)
 		{ResourceScopePods, client.ListPods},
 	}
 	for _, entry := range lists {
-		result, err := entry.list(ctx)
-		if err != nil {
+		var result ListResult[WorkloadObject]
+		if err := b.recordListCall(ctx, entry.resourceScope, func(ctx context.Context) error {
+			var listErr error
+			result, listErr = entry.list(ctx)
+			return listErr
+		}); err != nil {
 			return err
 		}
 		if err := b.markPartial(ctx, entry.resourceScope, result.Partial, result.Reason); err != nil {
@@ -284,8 +303,12 @@ func (b *generationBuilder) addOwnerEdges(ctx context.Context, owned ObjectIdent
 }
 
 func (b *generationBuilder) collectIngresses(ctx context.Context, client Client, _ []ServiceObject) error {
-	result, err := client.ListIngresses(ctx)
-	if err != nil {
+	var result ListResult[IngressObject]
+	if err := b.recordListCall(ctx, ResourceScopeIngresses, func(ctx context.Context) error {
+		var listErr error
+		result, listErr = client.ListIngresses(ctx)
+		return listErr
+	}); err != nil {
 		return err
 	}
 	if err := b.markPartial(ctx, ResourceScopeIngresses, result.Partial, result.Reason); err != nil {

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -117,6 +118,9 @@ type Source struct {
 	Tracer        trace.Tracer
 	Logger        *slog.Logger
 	Clock         func() time.Time
+	// OnAPICall observes every Kubernetes API call executed through
+	// recordAPICall with its closed operation name and error result.
+	OnAPICall func(ctx context.Context, operation string, err error)
 	// SecretMetadata derives kubernetes_live.secret_metadata facts from the
 	// Secret references a snapshot observed. Nil selects
 	// InferredSecretMetadataProvider, which makes no API call.
@@ -148,13 +152,19 @@ func (s *Source) Next(ctx context.Context) (CollectedSnapshot, bool, error) {
 	return collected, true, nil
 }
 
-func (s *Source) collectCluster(ctx context.Context, config Config, target ClusterTarget) (CollectedSnapshot, error) {
+func (s *Source) collectCluster(ctx context.Context, config Config, target ClusterTarget) (collected CollectedSnapshot, err error) {
 	start := s.now()
 	if s.Tracer != nil {
 		var span trace.Span
 		ctx, span = s.Tracer.Start(ctx, "kubernetes_live.snapshot")
 		span.SetAttributes(attribute.String("cluster_id", target.ClusterID))
-		defer span.End()
+		defer func() {
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "kubernetes live snapshot failed")
+			}
+			span.End()
+		}()
 	}
 
 	client, err := s.ClientFactory.Client(ctx, target)
@@ -305,14 +315,24 @@ func canonicalFreshnessKey(env Envelope) string {
 	return env.StableFactKey
 }
 
-func (s *Source) recordAPICall(ctx context.Context, operation string, call func(context.Context) error) error {
+func (s *Source) recordAPICall(ctx context.Context, operation string, call func(context.Context) error) (err error) {
 	if s.Tracer != nil {
 		var span trace.Span
 		ctx, span = s.Tracer.Start(ctx, "kubernetes_live.api_call")
 		span.SetAttributes(attribute.String("operation", operation))
-		defer span.End()
+		defer func() {
+			if err != nil {
+				span.RecordError(err)
+				span.SetStatus(codes.Error, "kubernetes live api call failed")
+			}
+			span.End()
+		}()
 	}
-	return call(ctx)
+	err = call(ctx)
+	if s.OnAPICall != nil {
+		s.OnAPICall(ctx, operation, err)
+	}
+	return err
 }
 
 func (s *Source) now() time.Time {

@@ -18,9 +18,10 @@ const (
 	// SourceSystem is the source system name facts carry when the claim does
 	// not name one. Hosted claims carry the activation's source system.
 	SourceSystem = kuberneteslive.CollectorKind
-	// MetricsPrefix is the component-owned metric prefix the manifest declares.
-	// Nothing in this repository emits a metric under it yet.
-	MetricsPrefix = "eshu_dp_kubernetes_live_collector_"
+	// MetricsPrefix is the component-owned metric prefix declared in
+	// manifest.yaml and carried by every OTEL metric emitted in
+	// Result.Telemetry.
+	MetricsPrefix = "eshu_dp_kubernetes_live_"
 )
 
 // Schema versions mirror the emission core (kinds.go); the manifest and the

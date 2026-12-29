@@ -22,6 +22,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
@@ -84,6 +85,7 @@ type eksDeps struct {
 	newSTS     func(aws.Config) *sts.Client
 	newEKS     func(aws.Config) *eks.Client
 	now        func() time.Time
+	tracer     trace.Tracer
 }
 
 // defaultEKSDeps loads the ambient AWS credential chain (IRSA web identity in
@@ -115,7 +117,11 @@ type eksConnection struct {
 // typed *EKSAuthError. Each call builds its own AWS config, credentials cache,
 // and token source, so one target's failure cannot affect another.
 func resolveEKS(ctx context.Context, deps eksDeps, target kuberneteslive.ClusterTarget) (conn *eksConnection, err error) {
-	ctx, span := otel.Tracer(eksTracerName).Start(ctx, "kubernetes_live.eks.auth")
+	tracer := deps.tracer
+	if tracer == nil {
+		tracer = otel.Tracer(TracerName)
+	}
+	ctx, span := tracer.Start(ctx, "kubernetes_live.eks.auth")
 	defer func() {
 		if err != nil {
 			span.RecordError(err)
@@ -232,5 +238,5 @@ func validateEKSCluster(out *eks.DescribeClusterOutput, wantName string) (string
 	return endpoint, ca, nil
 }
 
-// eksTracerName scopes the spans this adapter emits.
-const eksTracerName = "github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive/clientgo"
+// TracerName scopes the OpenTelemetry spans this adapter emits.
+const TracerName = "github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive/clientgo"

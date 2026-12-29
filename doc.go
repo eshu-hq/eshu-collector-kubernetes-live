@@ -24,12 +24,13 @@
 // top-level key fails closed.
 //
 // Boundary: this package imports only the published SDK modules
-// (eshu-sdk/collector, eshu-sdk/factschema), the in-repo emission core in
-// kuberneteslive/, the standard library, and yaml for the manifest shape tests. It
-// never imports go/internal, another collector implementation, or any core
-// Postgres, graph, queue, or lease handle; the import-boundary test enforces
-// this. The host, not this package, validates the result and owns claims and
-// commits.
+// (eshu-sdk/collector, eshu-sdk/factschema, eshu-sdk/otel,
+// eshu-sdk/runtimecontract), OpenTelemetry API/SDK packages, the in-repo
+// emission core in kuberneteslive/, the standard library, and yaml for the
+// manifest metadata and shape tests. It never imports go/internal, another
+// collector implementation, or any core Postgres, graph, queue, or lease
+// handle; the import-boundary test enforces this. The host, not this package,
+// validates the result and owns claims and commits.
 //
 // Evidence is metadata-only: the collector never emits Secret values,
 // ConfigMap data payloads, or environment variable values. Credentials reach
