@@ -64,7 +64,7 @@ func ParseRequest(r io.Reader) (Request, error) {
 		return Request{}, errors.New("decode request: trailing JSON value")
 	}
 	if err := stdio.RequireProtocol(request.ProtocolVersion, sdk.ProtocolVersionV1Alpha1); err != nil {
-		return Request{}, err
+		return Request{}, errors.New("unsupported protocol_version")
 	}
 	if request.TraceContext != nil {
 		if err := request.TraceContext.Validate(); err != nil {
@@ -93,7 +93,7 @@ func validateRequestClaim(claim sdk.Claim) error {
 		}
 	}
 	if claim.CollectorKind != CollectorKind {
-		return fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, CollectorKind)
+		return fmt.Errorf("claim.collector_kind must be %q", CollectorKind)
 	}
 	return nil
 }

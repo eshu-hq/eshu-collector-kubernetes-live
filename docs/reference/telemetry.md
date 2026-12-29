@@ -21,9 +21,12 @@ Each `--sdk-stdio` claim invocation calls `eshuotel.BootstrapCollector` with:
 
 Both `rt.CollectTelemetry` and `rt.Shutdown` run with
 `context.WithoutCancel(ctx)` so a canceled claim still snapshots in-process
-metric deltas and flushes spans within the bounded timeout. Any collection or
-shutdown error is logged as a bounded `WARN` on `stderr` without failing the
-claim or echoing raw endpoint URLs or credentials.
+metric deltas and flushes spans within the bounded timeout. Before bootstrap,
+the collector installs a no-op `otel.SetErrorHandler` and
+`otel.SetLogger(logr.Discard())` so OTLP exporter failures never emit
+plain-text diagnostics to `stderr` and corrupt canonical JSON logs. Any
+collection or shutdown error is logged as a bounded `WARN` on `stderr` without
+failing the claim or echoing raw endpoint URLs or credentials.
 
 ## W3C Trace Context propagation
 
@@ -41,14 +44,16 @@ trace and canonical `stderr` JSON log records carry matching top-level
 
 ## Spans
 
-| Span name | Scope | Attributes | Error handling |
+| Span name | Scope | Attributes (strictly closed-set allowlisted) | Error handling |
 |---|---|---|---|
-| `kubernetes_live.snapshot` | One cluster snapshot in `kuberneteslive.Source` | `cluster_id` | Records error and sets `codes.Error` on failure |
-| `kubernetes_live.api_call` | Each Kubernetes API call (`ping`, `list_*`) | `operation` | Records error and sets `codes.Error` on failure |
-| `kubernetes_live.eks.auth` | Amazon EKS STS/DescribeCluster resolution in `kuberneteslive/clientgo` | `cluster_id`, `aws.region`, `eks.auth.assume_role`, `eks.auth.stage` (on error) | Records error and sets `codes.Error` on failure |
+| `kubernetes_live.snapshot` | One cluster snapshot in `kuberneteslive.Source` | `error.class` (on error: `canceled`, `deadline_exceeded`, `collection_failed`) | Sets bounded `error.class` and `codes.Error` (never records raw errors) |
+| `kubernetes_live.api_call` | Each Kubernetes API call (`ping`, `list_*`) | `operation` (closed-set allowlisted), `error.class` (on error: `canceled`, `deadline_exceeded`, `api_error`) | Sets bounded `error.class` and `codes.Error` (never records raw errors) |
+| `kubernetes_live.eks.auth` | Amazon EKS STS/DescribeCluster resolution in `kuberneteslive/clientgo` | `eks.auth.assume_role` (`bool`), `eks.auth.stage` (on error, closed-set), `error.class` (on error, closed-set) | Sets bounded `eks.auth.stage`, `error.class`, and `codes.Error` (never records raw errors) |
 
-Spans export over OTLP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; when
-unset, no OTLP exporter is initialized.
+Spans never carry cluster IDs, cluster names, AWS regions, role ARNs, raw
+error messages, or exception events. Spans export over OTLP only when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set; when unset, no OTLP exporter is
+initialized.
 
 ## Metrics (`Result.Telemetry`)
 

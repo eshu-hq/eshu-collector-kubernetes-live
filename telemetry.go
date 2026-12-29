@@ -332,33 +332,5 @@ func allowWarningReason(reason string) string {
 }
 
 func allowAPIOperation(op string) string {
-	switch op {
-	case "ping",
-		"list_" + kuberneteslive.ResourceScopeNamespaces,
-		"list_" + kuberneteslive.ResourceScopeServices,
-		"list_" + kuberneteslive.ResourceScopeServiceAccounts,
-		"list_" + kuberneteslive.ResourceScopeRoles,
-		"list_" + kuberneteslive.ResourceScopeClusterRoles,
-		"list_" + kuberneteslive.ResourceScopeRoleBindings,
-		"list_" + kuberneteslive.ResourceScopeClusterRoleBindings,
-		"list_" + kuberneteslive.ResourceScopeDeployments,
-		"list_" + kuberneteslive.ResourceScopeReplicaSets,
-		"list_" + kuberneteslive.ResourceScopeStatefulSets,
-		"list_" + kuberneteslive.ResourceScopeDaemonSets,
-		"list_" + kuberneteslive.ResourceScopeCronJobs,
-		"list_" + kuberneteslive.ResourceScopeJobs,
-		"list_" + kuberneteslive.ResourceScopePods,
-		"list_" + kuberneteslive.ResourceScopeIngresses,
-		"list_" + kuberneteslive.ResourceScopeNodes,
-		"list_" + kuberneteslive.ResourceScopePersistentVolumes,
-		"list_" + kuberneteslive.ResourceScopePersistentVolumeClaims,
-		"list_" + kuberneteslive.ResourceScopeConfigMaps,
-		"list_" + kuberneteslive.ResourceScopeNetworkPolicies,
-		"list_" + kuberneteslive.ResourceScopeHorizontalPodAutoscalers,
-		"list_" + kuberneteslive.ResourceScopePodDisruptionBudgets,
-		"list_optional_resources":
-		return op
-	default:
-		return labelValueOther
-	}
+	return kuberneteslive.AllowAPIOperation(op)
 }

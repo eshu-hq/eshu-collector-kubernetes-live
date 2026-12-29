@@ -13,6 +13,7 @@ require (
 	github.com/eshu-hq/eshu-sdk/factschema v0.3.0
 	github.com/eshu-hq/eshu-sdk/otel v0.1.0
 	github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0
+	github.com/go-logr/logr v1.4.4
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/metric v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
@@ -40,7 +41,6 @@ require (
 	github.com/emicklei/go-restful/v3 v3.13.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.4 // indirect
-	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect
 	github.com/go-openapi/jsonreference v1.0.2 // indirect

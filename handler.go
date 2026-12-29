@@ -127,7 +127,7 @@ func (h Handler) handle(
 	// recorded scope credential-free, so the client factory guard below never
 	// applies and no cluster backend is touched.
 	if replay, ok, err := decodeCassetteRef(request.Config); err != nil {
-		h.logConfigFailure(claim, err)
+		h.logConfigFailure(claim, configReasonInvalidCassette)
 		return budgetResult(claim, started, FailureInvalidConfig), nil, claimModeReplay, defaultLimits, nil
 	} else if ok {
 		result, update, limits, err := h.handleReplay(ctx, claim, started, replay, request.Config, cursor)
@@ -135,7 +135,7 @@ func (h Handler) handle(
 	}
 	target, configLimits, err := resolveTarget(request.Config, claim.Scope.ID)
 	if err != nil {
-		h.logConfigFailure(claim, err)
+		h.logConfigFailure(claim, configReasonInvalidTarget)
 		return budgetResult(claim, started, FailureInvalidConfig), nil, claimModeLive, defaultLimits, nil
 	}
 	// The activation's limits win where set; the handler value fills the
@@ -143,7 +143,7 @@ func (h Handler) handle(
 	limits := configLimits.overlay(defaultLimits)
 	token, err := fencingToken(claim.FencingToken)
 	if err != nil {
-		h.logConfigFailure(claim, err)
+		h.logConfigFailure(claim, configReasonInvalidFencingToken)
 		return budgetResult(claim, started, FailureInvalidConfig), nil, claimModeLive, limits, nil
 	}
 	if token == 0 {
@@ -189,7 +189,7 @@ func (h Handler) handle(
 		return failureResult(claim, started, failure, latency), nil, claimModeLive, limits, nil
 	}
 	if !matched {
-		h.logConfigFailure(claim, fmt.Errorf("source drained without yielding the claimed cluster"))
+		h.logConfigFailure(claim, configReasonClusterNotYielded)
 		return budgetResult(claim, started, FailureInvalidConfig), nil, claimModeLive, limits, nil
 	}
 	plan := cursorPlan{cursor: cursor, fingerprint: liveConfigFingerprint(claim, target, limits)}
@@ -216,7 +216,7 @@ func (h Handler) handleReplay(
 	defaultLimits := h.limits()
 	topLimits, err := decodeTopLevelLimits(raw["limits"])
 	if err != nil {
-		h.logConfigFailure(claim, err)
+		h.logConfigFailure(claim, configReasonInvalidLimits)
 		return budgetResult(claim, started, FailureInvalidConfig), nil, defaultLimits, nil
 	}
 	limits := topLimits.overlay(defaultLimits)
@@ -228,12 +228,12 @@ func (h Handler) handleReplay(
 	}
 	file, err := kuberneteslive.LoadFile(replay.Path)
 	if err != nil {
-		h.logConfigFailure(claim, err)
+		h.logConfigFailure(claim, configReasonCassetteLoadFailed)
 		return budgetResult(claim, started, FailureInvalidConfig), nil, limits, nil
 	}
 	collected, err := kuberneteslive.ReplayClaimedScope(file, claim.Scope.ID)
 	if err != nil {
-		h.logConfigFailure(claim, err)
+		h.logConfigFailure(claim, configReasonCassetteScopeMissing)
 		return budgetResult(claim, started, FailureInvalidConfig), nil, limits, nil
 	}
 	if stoppedAtClaimDeadline(runCtx) {
@@ -324,7 +324,7 @@ func (h Handler) completeResult(
 ) (sdk.Result, *scopecursor.Update) {
 	result, err := kuberneteslive.ToSDKResult(claim, collected)
 	if err != nil {
-		h.logConfigFailure(claim, err)
+		h.logConfigFailure(claim, configReasonInvalidResultMapping)
 		return budgetResult(claim, started, FailureInvalidConfig), nil
 	}
 	// The claim owns the generation at the satellite boundary: the host
@@ -394,9 +394,23 @@ func countWarnings(envelopes []kuberneteslive.Envelope) int {
 	return warnings
 }
 
+// Closed-set config failure reasons written to stderr logLine.Reason. Raw
+// error strings are never logged so cassette file paths, fencing tokens, and
+// untrusted config values cannot leak to stderr.
+const (
+	configReasonInvalidCassette      = "invalid_cassette_config"
+	configReasonInvalidTarget        = "invalid_target_config"
+	configReasonInvalidFencingToken  = "invalid_fencing_token"
+	configReasonClusterNotYielded    = "cluster_not_yielded"
+	configReasonInvalidLimits        = "invalid_limits"
+	configReasonCassetteLoadFailed   = "cassette_load_failed"
+	configReasonCassetteScopeMissing = "cassette_scope_not_found"
+	configReasonInvalidResultMapping = "invalid_result_mapping"
+)
+
 // logLine is the bounded diagnostic record written to stderr. Every field is
-// a counter or a fixed-vocabulary token; none carries a URL, a body, or a
-// secret.
+// a counter or a fixed-vocabulary token; none carries a URL, a path, a body,
+// or a secret.
 type logLine struct {
 	Event        string `json:"event"`
 	Outcome      string `json:"outcome"`
@@ -405,7 +419,7 @@ type logLine struct {
 	WorkItemID   string `json:"work_item_id"`
 	Attempt      int    `json:"attempt"`
 	FailureClass string `json:"failure_class,omitempty"`
-	Detail       string `json:"detail,omitempty"`
+	Reason       string `json:"reason,omitempty"`
 	Facts        int    `json:"facts,omitempty"`
 }
 
@@ -416,11 +430,11 @@ func (h Handler) logFailure(claim sdk.Claim, class string) {
 	})
 }
 
-func (h Handler) logConfigFailure(claim sdk.Claim, err error) {
+func (h Handler) logConfigFailure(claim sdk.Claim, reason string) {
 	h.emit(logLine{
 		Event: "kubernetes_live.claim", Outcome: "failure", ScopeID: claim.Scope.ID, GenerationID: claim.GenerationID,
 		WorkItemID: claim.WorkItemID, Attempt: claim.Attempt, FailureClass: FailureInvalidConfig,
-		Detail: err.Error(),
+		Reason: reason,
 	})
 }
 

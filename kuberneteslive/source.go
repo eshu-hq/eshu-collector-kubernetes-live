@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -36,8 +37,9 @@ import (
 //     vacuously; the proof asserts the shared IDs per fact.
 //   - telemetry.Instruments record hooks -> dropped (host-side metrics with
 //     no emission effect). OTel spans keep the in-tree span names
-//     ("kubernetes_live.snapshot", "kubernetes_live.api_call") and the
-//     cluster_id attribute.
+//     ("kubernetes_live.snapshot", "kubernetes_live.api_call") with strictly
+//     closed-set attributes and bounded error classes (never cluster IDs or
+//     raw error messages).
 //   - pkg/log attrs -> plain slog string attrs with the same keys
 //     ("scope_id", "generation_id", "cluster_id") and phase ("discovery").
 //
@@ -157,11 +159,11 @@ func (s *Source) collectCluster(ctx context.Context, config Config, target Clust
 	if s.Tracer != nil {
 		var span trace.Span
 		ctx, span = s.Tracer.Start(ctx, "kubernetes_live.snapshot")
-		span.SetAttributes(attribute.String("cluster_id", target.ClusterID))
 		defer func() {
 			if err != nil {
-				span.RecordError(err)
-				span.SetStatus(codes.Error, "kubernetes live snapshot failed")
+				errClass := snapshotErrorClass(err)
+				span.SetAttributes(attribute.String("error.class", errClass))
+				span.SetStatus(codes.Error, errClass)
 			}
 			span.End()
 		}()
@@ -316,23 +318,82 @@ func canonicalFreshnessKey(env Envelope) string {
 }
 
 func (s *Source) recordAPICall(ctx context.Context, operation string, call func(context.Context) error) (err error) {
+	safeOp := AllowAPIOperation(operation)
 	if s.Tracer != nil {
 		var span trace.Span
 		ctx, span = s.Tracer.Start(ctx, "kubernetes_live.api_call")
-		span.SetAttributes(attribute.String("operation", operation))
+		span.SetAttributes(attribute.String("operation", safeOp))
 		defer func() {
 			if err != nil {
-				span.RecordError(err)
-				span.SetStatus(codes.Error, "kubernetes live api call failed")
+				errClass := apiCallErrorClass(err)
+				span.SetAttributes(attribute.String("error.class", errClass))
+				span.SetStatus(codes.Error, errClass)
 			}
 			span.End()
 		}()
 	}
 	err = call(ctx)
 	if s.OnAPICall != nil {
-		s.OnAPICall(ctx, operation, err)
+		s.OnAPICall(ctx, safeOp, err)
 	}
 	return err
+}
+
+// AllowAPIOperation enforces the closed-set allowlist for Kubernetes API
+// operation names used in span attributes and metrics. Any unrecognized value
+// maps to "other" so unbounded strings can never enter telemetry.
+func AllowAPIOperation(op string) string {
+	switch op {
+	case "ping",
+		"list_" + ResourceScopeNamespaces,
+		"list_" + ResourceScopeServices,
+		"list_" + ResourceScopeServiceAccounts,
+		"list_" + ResourceScopeRoles,
+		"list_" + ResourceScopeClusterRoles,
+		"list_" + ResourceScopeRoleBindings,
+		"list_" + ResourceScopeClusterRoleBindings,
+		"list_" + ResourceScopeDeployments,
+		"list_" + ResourceScopeReplicaSets,
+		"list_" + ResourceScopeStatefulSets,
+		"list_" + ResourceScopeDaemonSets,
+		"list_" + ResourceScopeCronJobs,
+		"list_" + ResourceScopeJobs,
+		"list_" + ResourceScopePods,
+		"list_" + ResourceScopeIngresses,
+		"list_" + ResourceScopeNodes,
+		"list_" + ResourceScopePersistentVolumes,
+		"list_" + ResourceScopePersistentVolumeClaims,
+		"list_" + ResourceScopeConfigMaps,
+		"list_" + ResourceScopeNetworkPolicies,
+		"list_" + ResourceScopeHorizontalPodAutoscalers,
+		"list_" + ResourceScopePodDisruptionBudgets,
+		"list_optional_resources":
+		return op
+	default:
+		return "other"
+	}
+}
+
+func snapshotErrorClass(err error) string {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline_exceeded"
+	default:
+		return "collection_failed"
+	}
+}
+
+func apiCallErrorClass(err error) string {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline_exceeded"
+	default:
+		return "api_error"
+	}
 }
 
 func (s *Source) now() time.Time {

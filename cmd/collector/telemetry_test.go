@@ -8,10 +8,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -254,4 +258,200 @@ func TestRunClaimCanceledStillFlushesSpans(t *testing.T) {
 	if !sawSnapshot {
 		t.Fatalf("expected kubernetes_live.snapshot span flushed post-shutdown with codes.Error, got %d spans", len(recorder.Ended()))
 	}
+}
+
+func buildTestCollectorBinary(t *testing.T) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "collector")
+	cmd := exec.Command("go", "build", "-o", bin, ".")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("go build collector binary failed: %v\n%s", err, string(out))
+	}
+	return bin
+}
+
+// TestBinaryStderrStaysStrictJSONOnOTLPExportFailure proves the collector
+// installs a no-op otel.ErrorHandler and logr.Discard() during bootstrap so
+// OTLP exporter failures never print plain-text errors to process stderr and
+// break canonical JSON stderr purity.
+func TestBinaryStderrStaysStrictJSONOnOTLPExportFailure(t *testing.T) {
+	t.Parallel()
+
+	var exportAttempts atomic.Int32
+	otlpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		exportAttempts.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer otlpServer.Close()
+
+	bin := buildTestCollectorBinary(t)
+	cmd := exec.Command(bin, "--sdk-stdio")
+	cmd.Stdin = strings.NewReader(opsQaRequest(t))
+	cmd.Env = []string{
+		"PATH=" + os.Getenv("PATH"),
+		"KUBECONFIG=/nonexistent/eshu-test-kubeconfig",
+		"OTEL_EXPORTER_OTLP_ENDPOINT=" + otlpServer.URL,
+		"OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf",
+		"TRACEPARENT=" + testW3CTraceparent,
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("collector binary exited non-zero: %v\nstderr=%s", err, stderr.String())
+	}
+	if exportAttempts.Load() == 0 {
+		t.Fatal("expected OTLP exporter to attempt at least one span export against failing endpoint")
+	}
+
+	// stdout must remain strictly one valid JSON sdk.Result document.
+	var result sdk.Result
+	dec := json.NewDecoder(&stdout)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&result); err != nil {
+		t.Fatalf("stdout is not pure sdk.Result JSON: %v (%q)", err, stdout.String())
+	}
+	if result.State != sdk.ResultRetryable {
+		t.Fatalf("State = %q, want retryable", result.State)
+	}
+
+	// Every non-empty line on process stderr must be valid JSON (no plain-text
+	// OTel error handler or internal logger lines).
+	trimmed := strings.TrimSpace(stderr.String())
+	if trimmed == "" {
+		t.Fatal("expected structured JSON lines on stderr")
+	}
+	for _, line := range strings.Split(trimmed, "\n") {
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("stderr contains non-JSON line %q (OTel error handler/logger leaked plain text): %v\nfull stderr:\n%s",
+				line, err, stderr.String())
+		}
+	}
+}
+
+// TestBinaryStderrNeverEchoesHostileProtocolCassetteOrFencingToken proves the
+// real binary never leaks hostile protocol_version values, cassette file
+// paths, or fencing tokens onto stderr (or stdout where applicable).
+func TestBinaryStderrNeverEchoesHostileProtocolCassetteOrFencingToken(t *testing.T) {
+	t.Parallel()
+
+	bin := buildTestCollectorBinary(t)
+
+	t.Run("hostile protocol_version", func(t *testing.T) {
+		t.Parallel()
+
+		const secretProto = "https://user:SECRET-PROTO-1234@evil.example/x"
+		raw, err := json.Marshal(collector.Request{
+			ProtocolVersion: secretProto,
+			Claim:           opsQaClaim(t),
+			Contract:        collector.Contract(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(bin, "--sdk-stdio")
+		cmd.Stdin = bytes.NewReader(raw)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err == nil {
+			t.Fatal("expected non-zero exit on hostile protocol_version")
+		}
+		if stdout.Len() != 0 {
+			t.Fatalf("stdout = %q, want empty", stdout.String())
+		}
+		if strings.Contains(stderr.String(), "SECRET-PROTO-1234") || strings.Contains(stderr.String(), "evil.example") {
+			t.Fatalf("stderr echoed hostile protocol_version: %q", stderr.String())
+		}
+		if !strings.Contains(stderr.String(), "unsupported protocol_version") {
+			t.Fatalf("stderr = %q, want bounded unsupported protocol_version message", stderr.String())
+		}
+	})
+
+	t.Run("hostile cassette_file path", func(t *testing.T) {
+		t.Parallel()
+
+		const secretPath = "/var/run/secrets/SECRET-CASSETTE-PATH-7777/cassette.json"
+		raw, err := json.Marshal(collector.Request{
+			ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+			Claim:           opsQaClaim(t),
+			Contract:        collector.Contract(),
+			Config:          map[string]any{"cassette_file": secretPath},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(bin, "--sdk-stdio")
+		cmd.Stdin = bytes.NewReader(raw)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("binary exited non-zero: %v\nstderr=%s", err, stderr.String())
+		}
+		if strings.Contains(stderr.String(), "SECRET-CASSETTE-PATH-7777") || strings.Contains(stdout.String(), "SECRET-CASSETTE-PATH-7777") {
+			t.Fatalf("output leaked cassette path: stderr=%q stdout=%q", stderr.String(), stdout.String())
+		}
+		for _, line := range strings.Split(strings.TrimSpace(stderr.String()), "\n") {
+			var rec map[string]any
+			if err := json.Unmarshal([]byte(line), &rec); err != nil {
+				t.Fatalf("stderr line %q invalid JSON: %v", line, err)
+			}
+			if _, hasDetail := rec["detail"]; hasDetail {
+				t.Fatalf("stderr leaked raw detail key: %v", rec)
+			}
+		}
+	})
+
+	t.Run("hostile fencing_token", func(t *testing.T) {
+		t.Parallel()
+
+		const secretToken = "SECRET-FENCING-TOKEN-6666"
+		claim := opsQaClaim(t)
+		claim.FencingToken = secretToken
+		raw, err := json.Marshal(collector.Request{
+			ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+			Claim:           claim,
+			Contract:        collector.Contract(),
+			Config: map[string]any{
+				"cluster_id": "ops-qa",
+				"source_uri": "k8s://ops-qa",
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(bin, "--sdk-stdio")
+		cmd.Stdin = bytes.NewReader(raw)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("binary exited non-zero: %v\nstderr=%s", err, stderr.String())
+		}
+		if strings.Contains(stderr.String(), secretToken) {
+			t.Fatalf("stderr leaked fencing token: %q", stderr.String())
+		}
+		var result sdk.Result
+		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+			t.Fatalf("stdout invalid JSON: %v", err)
+		}
+		statusesJSON, err := json.Marshal(result.Statuses)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(statusesJSON), secretToken) {
+			t.Fatalf("stdout statuses leaked fencing token: %s", string(statusesJSON))
+		}
+		for _, line := range strings.Split(strings.TrimSpace(stderr.String()), "\n") {
+			var rec map[string]any
+			if err := json.Unmarshal([]byte(line), &rec); err != nil {
+				t.Fatalf("stderr line %q invalid JSON: %v", line, err)
+			}
+			if _, hasDetail := rec["detail"]; hasDetail {
+				t.Fatalf("stderr leaked raw detail key: %v", rec)
+			}
+		}
+	})
 }

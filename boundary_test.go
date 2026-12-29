@@ -59,6 +59,7 @@ func allowedImportPrefixes(module string) []string {
 		"github.com/eshu-hq/eshu-sdk/factschema",
 		"github.com/eshu-hq/eshu-sdk/otel",
 		"github.com/eshu-hq/eshu-sdk/runtimecontract",
+		"github.com/go-logr/logr",
 		"go.opentelemetry.io/otel",
 		"gopkg.in/yaml.v3",
 	}

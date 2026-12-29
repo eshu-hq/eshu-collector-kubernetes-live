@@ -124,12 +124,14 @@ func resolveEKS(ctx context.Context, deps eksDeps, target kuberneteslive.Cluster
 	ctx, span := tracer.Start(ctx, "kubernetes_live.eks.auth")
 	defer func() {
 		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "eks auth failed")
+			errClass := eksAuthErrorClass(err)
+			attrs := []attribute.KeyValue{attribute.String("error.class", errClass)}
 			var authErr *EKSAuthError
 			if errors.As(err, &authErr) {
-				span.SetAttributes(attribute.String("eks.auth.stage", string(authErr.Stage)))
+				attrs = append(attrs, attribute.String("eks.auth.stage", allowEKSAuthStage(authErr.Stage)))
 			}
+			span.SetAttributes(attrs...)
+			span.SetStatus(codes.Error, errClass)
 		}
 		span.End()
 	}()
@@ -143,8 +145,6 @@ func resolveEKS(ctx context.Context, deps eksDeps, target kuberneteslive.Cluster
 		return &EKSAuthError{Stage: stage, Cluster: clusterName, Err: cause}
 	}
 	span.SetAttributes(
-		attribute.String("cluster_id", target.ClusterID),
-		attribute.String("aws.region", region),
 		attribute.Bool("eks.auth.assume_role", target.AWS.AssumeRole != nil),
 	)
 
@@ -240,3 +240,31 @@ func validateEKSCluster(out *eks.DescribeClusterOutput, wantName string) (string
 
 // TracerName scopes the OpenTelemetry spans this adapter emits.
 const TracerName = "github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive/clientgo"
+
+func allowEKSAuthStage(stage EKSAuthStage) string {
+	switch stage {
+	case EKSStageConfig,
+		EKSStageLoadConfig,
+		EKSStageAssumeRole,
+		EKSStageVerifyIdentity,
+		EKSStageDescribeCluster,
+		EKSStageValidateCluster:
+		return string(stage)
+	default:
+		return "other"
+	}
+}
+
+func eksAuthErrorClass(err error) string {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline_exceeded"
+	}
+	var authErr *EKSAuthError
+	if errors.As(err, &authErr) {
+		return "eks_auth_" + allowEKSAuthStage(authErr.Stage)
+	}
+	return "eks_auth_failed"
+}

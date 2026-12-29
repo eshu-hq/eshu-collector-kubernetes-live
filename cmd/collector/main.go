@@ -17,6 +17,8 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive/clientgo"
 	eshuotel "github.com/eshu-hq/eshu-sdk/otel"
+	"github.com/go-logr/logr"
+	"go.opentelemetry.io/otel"
 )
 
 func main() {
@@ -74,12 +76,18 @@ func runClaimWithOptions(
 		return err
 	}
 	if flags.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
+		return errors.New("unexpected positional argument")
 	}
 	request, err := collector.ParseRequest(stdin)
 	if err != nil {
 		return err
 	}
+	// Silence OpenTelemetry's global stderr error handler and internal logger
+	// so OTLP exporter failures never print plain-text lines to stderr and
+	// break canonical JSON stderr purity.
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(error) {}))
+	otel.SetLogger(logr.Discard())
+
 	bootstrapCfg := collector.NewBootstrapConfig(stderr)
 	if configureBootstrap != nil {
 		configureBootstrap(&bootstrapCfg)

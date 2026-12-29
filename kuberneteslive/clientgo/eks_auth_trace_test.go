@@ -18,8 +18,9 @@ import (
 
 // TestEKSAuthSpanSuccessAndErrorViaSpanRecorder proves WithTracer makes
 // kubernetes_live.eks.auth spans live on both success and failure, joining the
-// parent span context, recording codes.Error and eks.auth.stage on failures,
-// and never leaking the external ID into span attributes or events.
+// parent span context, recording codes.Error with bounded error.class and
+// eks.auth.stage on failures, and never emitting raw error events, cluster
+// IDs, cluster names, AWS regions, role ARNs, or external IDs on spans.
 func TestEKSAuthSpanSuccessAndErrorViaSpanRecorder(t *testing.T) {
 	t.Parallel()
 
@@ -37,6 +38,29 @@ func TestEKSAuthSpanSuccessAndErrorViaSpanRecorder(t *testing.T) {
 		TraceFlags: trace.FlagsSampled,
 		Remote:     true,
 	}))
+
+	assertNoUnboundedSpanData := func(t *testing.T, sp sdktrace.ReadOnlySpan) {
+		t.Helper()
+		if len(sp.Events()) != 0 {
+			t.Fatalf("span %q recorded %d events (RecordError must not be used)", sp.Name(), len(sp.Events()))
+		}
+		for _, secret := range []string{testExternalID, testRoleARN, "ops-qa-1", "ops-qa", "us-east-1"} {
+			if strings.Contains(sp.Status().Description, secret) {
+				t.Fatalf("span status description %q leaked %q", sp.Status().Description, secret)
+			}
+		}
+		for _, attr := range sp.Attributes() {
+			k, v := string(attr.Key), attr.Value.AsString()
+			if k == "cluster_id" || k == "aws.region" {
+				t.Fatalf("span unexpectedly set unbounded attribute %q=%q", k, v)
+			}
+			for _, secret := range []string{testExternalID, testRoleARN, "ops-qa-1", "ops-qa", "us-east-1"} {
+				if strings.Contains(v, secret) {
+					t.Fatalf("span attribute %q=%q leaked %q", k, v, secret)
+				}
+			}
+		}
+	}
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
@@ -69,6 +93,7 @@ func TestEKSAuthSpanSuccessAndErrorViaSpanRecorder(t *testing.T) {
 		if sp.Status().Code == codes.Error {
 			t.Fatalf("status = %v, want non-error", sp.Status().Code)
 		}
+		assertNoUnboundedSpanData(t, sp)
 	})
 
 	t.Run("assume_role error", func(t *testing.T) {
@@ -99,27 +124,38 @@ func TestEKSAuthSpanSuccessAndErrorViaSpanRecorder(t *testing.T) {
 		if sp.SpanContext().TraceID() != traceID {
 			t.Fatalf("trace_id = %s, want %s", sp.SpanContext().TraceID(), traceID)
 		}
-		if sp.Status().Code != codes.Error {
-			t.Fatalf("status = %v, want codes.Error", sp.Status().Code)
+		if sp.Status().Code != codes.Error || sp.Status().Description != "eks_auth_assume_role" {
+			t.Fatalf("status = (%v, %q), want (codes.Error, eks_auth_assume_role)", sp.Status().Code, sp.Status().Description)
 		}
-		var sawStage bool
+		assertNoUnboundedSpanData(t, sp)
+		var sawStage, sawErrClass bool
 		for _, attr := range sp.Attributes() {
-			if strings.Contains(attr.Value.AsString(), testExternalID) {
-				t.Fatalf("span attribute %q leaked external ID", attr.Key)
-			}
 			if string(attr.Key) == "eks.auth.stage" && attr.Value.AsString() == string(EKSStageAssumeRole) {
 				sawStage = true
 			}
-		}
-		if !sawStage {
-			t.Fatalf("span missing eks.auth.stage=%q", EKSStageAssumeRole)
-		}
-		for _, ev := range sp.Events() {
-			for _, attr := range ev.Attributes {
-				if strings.Contains(attr.Value.AsString(), testExternalID) {
-					t.Fatalf("span event %q leaked external ID", ev.Name)
-				}
+			if string(attr.Key) == "error.class" && attr.Value.AsString() == "eks_auth_assume_role" {
+				sawErrClass = true
 			}
+		}
+		if !sawStage || !sawErrClass {
+			t.Fatalf("span missing closed attributes: stage=%v error.class=%v", sawStage, sawErrClass)
+		}
+	})
+
+	t.Run("error class allowlists", func(t *testing.T) {
+		t.Parallel()
+
+		if got := allowEKSAuthStage("secret-stage"); got != "other" {
+			t.Fatalf("allowEKSAuthStage(unknown) = %q, want other", got)
+		}
+		if got := eksAuthErrorClass(context.Canceled); got != "canceled" {
+			t.Fatalf("eksAuthErrorClass(Canceled) = %q, want canceled", got)
+		}
+		if got := eksAuthErrorClass(context.DeadlineExceeded); got != "deadline_exceeded" {
+			t.Fatalf("eksAuthErrorClass(DeadlineExceeded) = %q, want deadline_exceeded", got)
+		}
+		if got := eksAuthErrorClass(ErrEKSAccountMismatch); got != "eks_auth_failed" {
+			t.Fatalf("eksAuthErrorClass(other) = %q, want eks_auth_failed", got)
 		}
 	})
 }
