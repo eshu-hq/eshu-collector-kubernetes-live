@@ -402,13 +402,20 @@ func TestRunClaimLogsEKSAuthFailureAsJSONOnStderr(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &record); err != nil {
 			t.Fatalf("stderr line %q is not valid JSON: %v", line, err)
 		}
-		if record["msg"] == "kubernetes live eks auth failed" {
+		if record["message"] == "kubernetes live eks auth failed" {
 			sawEKS = true
 			if record["phase"] != "discovery" ||
 				record["cluster_id"] != "ops-qa-1" ||
 				record["aws_region"] != "us-east-1" ||
-				record["eks_auth_stage"] != "load_config" {
-				t.Fatalf("eks auth log record = %v, want discovery/ops-qa-1/us-east-1/load_config", record)
+				record["eks_auth_stage"] != "load_config" ||
+				record["service_name"] != collector.ServiceName ||
+				record["component"] != collector.CollectorKind ||
+				record["runtime_role"] != "collector" ||
+				record["severity_text"] != "ERROR" {
+				t.Fatalf("eks auth log record = %v, want canonical telemetrycontract fields for discovery/ops-qa-1/us-east-1/load_config", record)
+			}
+			if traceID, _ := record["trace_id"].(string); traceID == "" {
+				t.Fatalf("eks auth log record missing active trace_id: %v", record)
 			}
 		}
 		if record["event"] == "kubernetes_live.claim" && record["failure_class"] == collector.FailureCollection {

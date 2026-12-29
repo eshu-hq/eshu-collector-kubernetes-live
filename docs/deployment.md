@@ -94,8 +94,11 @@ Limits accept `snake_case` or `camelCase`; target values win over top-level
 - **Deadline and budget:** Stops starting work before the deadline and returns
   retryable `claim_deadline_exceeded`. Oversized results fail terminal with
   `result_budget_exceeded`. Neither emits a `cursor` object.
-- **Metrics prefix:** `eshu_dp_kubernetes_live_collector_` is declared in
-  [manifest.yaml](../manifest.yaml) (reserved; no metrics emitted yet).
+- **Telemetry:** Metrics under `eshu_dp_kubernetes_live_` (declared in
+  [manifest.yaml](../manifest.yaml)) are recorded in-process via
+  `eshu-sdk/otel` and relayed in `Result.Telemetry`; live spans and canonical
+  JSON logs on `stderr` are documented in
+  [Telemetry reference](reference/telemetry.md).
 
 ## Host scope cursor
 
@@ -175,6 +178,8 @@ Mirrors `spec.emittedFacts` in [manifest.yaml](../manifest.yaml) (27 kinds,
 |---|---|---|
 | `github.com/eshu-hq/eshu-sdk/collector` | Exact pin in `go.mod` | [go.mod](../go.mod) |
 | `github.com/eshu-hq/eshu-sdk/factschema` | Exact pin in `go.mod` | [go.mod](../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/otel` | Exact pin in `go.mod` | [go.mod](../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/runtimecontract` | Exact pin in `go.mod` | [go.mod](../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1` (`v1alpha3` cursor extension), `process` adapter | [manifest.yaml](../manifest.yaml), `cursor.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |
 | Producer identity | `dev.eshu.collector.kubernetes-live`, version `0.3.2` | [manifest.yaml](../manifest.yaml) |

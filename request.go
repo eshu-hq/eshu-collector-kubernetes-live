@@ -22,10 +22,23 @@ const MaxRequestBytes = 1 << 20
 // Request is the bounded JSON document the extension host writes to stdin. It
 // matches the host's extensionhost.Request wire shape.
 type Request struct {
-	ProtocolVersion string         `json:"protocol_version"`
-	Claim           sdk.Claim      `json:"claim"`
-	Contract        sdk.Contract   `json:"contract"`
-	Config          map[string]any `json:"config,omitempty"`
+	ProtocolVersion string            `json:"protocol_version"`
+	Claim           sdk.Claim         `json:"claim"`
+	Contract        sdk.Contract      `json:"contract"`
+	Config          map[string]any    `json:"config,omitempty"`
+	TraceContext    *sdk.TraceContext `json:"trace_context,omitempty"`
+}
+
+// SDKRequest converts Request into the published sdk.Request wire value for
+// SDK helpers such as eshu-sdk/otel BootstrapCollector.
+func (r Request) SDKRequest() sdk.Request {
+	return sdk.Request{
+		ProtocolVersion: r.ProtocolVersion,
+		Claim:           r.Claim,
+		Contract:        r.Contract,
+		Config:          r.Config,
+		TraceContext:    r.TraceContext,
+	}
 }
 
 // ParseRequest decodes and validates one host request. It reads at most
@@ -51,7 +64,12 @@ func ParseRequest(r io.Reader) (Request, error) {
 		return Request{}, errors.New("decode request: trailing JSON value")
 	}
 	if err := stdio.RequireProtocol(request.ProtocolVersion, sdk.ProtocolVersionV1Alpha1); err != nil {
-		return Request{}, err
+		return Request{}, errors.New("unsupported protocol_version")
+	}
+	if request.TraceContext != nil {
+		if err := request.TraceContext.Validate(); err != nil {
+			return Request{}, fmt.Errorf("validate request: %w", err)
+		}
 	}
 	if err := validateRequestClaim(request.Claim); err != nil {
 		return request, err
@@ -75,7 +93,7 @@ func validateRequestClaim(claim sdk.Claim) error {
 		}
 	}
 	if claim.CollectorKind != CollectorKind {
-		return fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, CollectorKind)
+		return fmt.Errorf("claim.collector_kind must be %q", CollectorKind)
 	}
 	return nil
 }

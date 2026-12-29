@@ -272,7 +272,7 @@ func fencingToken(raw string) (int64, error) {
 	}
 	token, err := strconv.ParseInt(trimmed, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("claim fencing_token %q is not an integer", raw)
+		return 0, errors.New("claim fencing_token is not an integer")
 	}
 	return token, nil
 }

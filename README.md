@@ -99,6 +99,7 @@ a cluster target lives in the activation config; see
 | `COLLECTOR_IMAGE_REF` | `seed` subcommand | Digest-pinned image reference (`name@sha256:<64 hex>`) stamped into the seeded manifest. The `--image-ref` flag wins when both are set. |
 | `KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT` | In-cluster mode | Set by Kubernetes inside a pod; `client-go` reads them to find the API server when `KUBECONFIG` is unset. |
 | `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, and the other standard AWS SDK variables | Targets with `aws`/`eks` blocks only | Read by the AWS SDK for Go v2 default credential chain (for example IRSA), not by this repo. The region comes from `config.aws.region`. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_INSECURE`, `TRACEPARENT`, `TRACESTATE` | Claim mode (`eshu-sdk/otel` `BootstrapCollector`) | Optional OTLP trace export (`grpc` or `http/protobuf`; set `OTEL_EXPORTER_OTLP_INSECURE=true` for plaintext `host:port`) and W3C trace context fallback when `request.trace_context` is absent. See [Telemetry reference](docs/reference/telemetry.md). |
 
 With neither `KUBECONFIG` nor an in-cluster service account, a live claim
 fails closed with a retryable error. A target with `aws` and `eks` blocks
@@ -140,6 +141,7 @@ Crossplane grant in
 |---|---|
 | [Deployment guide](docs/deployment.md) | Quickstart, install, config, facts, scope cursor, troubleshooting, and release |
 | [Read-only RBAC](docs/reference/kubernetes-readonly-rbac.md) | Exact `ClusterRole` YAML and what it leaves out |
+| [Telemetry](docs/reference/telemetry.md) | OpenTelemetry bootstrap, `eshu_dp_kubernetes_live_*` metrics, spans, W3C propagation, and canonical `stderr` logging |
 | [Contributing](CONTRIBUTING.md) | Local `make ci` checks, CI lanes, and repo rules |
 
 ## Related repos
@@ -152,8 +154,10 @@ Crossplane grant in
 
 ## What is proven
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.3.0` and
-`github.com/eshu-hq/eshu-sdk/factschema v0.3.0`. Proof carried by the
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.5.0`,
+`github.com/eshu-hq/eshu-sdk/factschema v0.3.0`,
+`github.com/eshu-hq/eshu-sdk/otel v0.1.0`, and
+`github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0`. Proof carried by the
 test suite includes conformance checks for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
 pack-schema conformance for all 27 emitted kinds, synthetic-fixture

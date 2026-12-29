@@ -184,5 +184,5 @@ spec:
       sourceConfidence:
         - reported
   telemetry:
-    # Declared only: the collector emits no metric under this prefix.
-    metricsPrefix: eshu_dp_kubernetes_live_collector_
+    # Emitted via collector.Result.Telemetry using eshu-sdk/otel ManualReader.
+    metricsPrefix: eshu_dp_kubernetes_live_

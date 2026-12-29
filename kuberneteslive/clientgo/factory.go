@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 
+	"go.opentelemetry.io/otel/trace"
 	"k8s.io/client-go/rest"
 
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
@@ -27,6 +28,7 @@ type FactoryOption func(*factoryConfig)
 
 type factoryConfig struct {
 	logger *slog.Logger
+	tracer trace.Tracer
 	eks    eksDeps
 }
 
@@ -37,6 +39,17 @@ func WithLogger(logger *slog.Logger) FactoryOption {
 	return func(c *factoryConfig) {
 		if logger != nil {
 			c.logger = logger
+		}
+	}
+}
+
+// WithTracer sets the OpenTelemetry tracer used for EKS credential-resolution
+// spans (kubernetes_live.eks.auth). When unset, resolveEKS uses the global
+// OpenTelemetry tracer provider.
+func WithTracer(tracer trace.Tracer) FactoryOption {
+	return func(c *factoryConfig) {
+		if tracer != nil {
+			c.tracer = tracer
 		}
 	}
 }
@@ -64,6 +77,9 @@ func DefaultFactory(getenv func(string) string, opts ...FactoryOption) kubernete
 	cfg := factoryConfig{logger: slog.Default(), eks: defaultEKSDeps()}
 	for _, opt := range opts {
 		opt(&cfg)
+	}
+	if cfg.tracer != nil {
+		cfg.eks.tracer = cfg.tracer
 	}
 	return kuberneteslive.ClientFactoryFunc(func(ctx context.Context, target kuberneteslive.ClusterTarget) (kuberneteslive.Client, error) {
 		auth, err := resolveAuth(ctx, getenv, target, cfg.eks)

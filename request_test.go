@@ -151,8 +151,9 @@ func TestParseRequestRequiresClaimIdentity(t *testing.T) {
 func TestParseRequestRejectsForeignCollectorKind(t *testing.T) {
 	t.Parallel()
 
+	const hostileKind = "https://user:SECRET-KIND-3311@evil.example"
 	claim := validTestClaim()
-	claim.CollectorKind = "aws_cloud"
+	claim.CollectorKind = hostileKind
 	raw, err := json.Marshal(Request{
 		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
 		Claim:           claim,
@@ -161,14 +162,19 @@ func TestParseRequestRejectsForeignCollectorKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseRequest(strings.NewReader(string(raw))); err == nil {
+	_, err = ParseRequest(strings.NewReader(string(raw)))
+	if err == nil {
 		t.Fatal("ParseRequest() error = nil, want collector-kind rejection")
+	}
+	if strings.Contains(err.Error(), "SECRET-KIND-3311") || strings.Contains(err.Error(), hostileKind) {
+		t.Fatalf("ParseRequest(foreign collector_kind) echoed untrusted input: %v", err)
 	}
 }
 
 // TestParseRequestProtocolGateUsesSharedContract pins the shared SDK protocol
 // check ParseRequest delegates to: a padded supported value passes, and an
-// unsupported one is rejected with the untrimmed value in the message.
+// unsupported or hostile value is rejected with a bounded error that never
+// echoes the raw protocol_version.
 func TestParseRequestProtocolGateUsesSharedContract(t *testing.T) {
 	t.Parallel()
 
@@ -178,11 +184,20 @@ func TestParseRequestProtocolGateUsesSharedContract(t *testing.T) {
 	if _, err := ParseRequest(strings.NewReader(padded)); err != nil {
 		t.Fatalf("ParseRequest(padded supported protocol) error = %v, want nil", err)
 	}
-	unsupported := encodeTestRequest(t, func(doc map[string]any) {
-		doc["protocol_version"] = " collector-sdk/v9 "
-	})
-	_, err := ParseRequest(strings.NewReader(unsupported))
-	if err == nil || !strings.Contains(err.Error(), `protocol_version " collector-sdk/v9 " is unsupported`) {
-		t.Fatalf("ParseRequest(unsupported protocol) error = %v, want the untrimmed value named", err)
+	const hostileProto = "https://user:SECRET-PROTO-1234@evil.example/x"
+	for _, rawProto := range []string{" collector-sdk/v9 ", hostileProto} {
+		unsupported := encodeTestRequest(t, func(doc map[string]any) {
+			doc["protocol_version"] = rawProto
+		})
+		_, err := ParseRequest(strings.NewReader(unsupported))
+		if err == nil {
+			t.Fatalf("ParseRequest(%q) error = nil, want bounded protocol rejection", rawProto)
+		}
+		if err.Error() != "unsupported protocol_version" {
+			t.Fatalf("ParseRequest(%q) error = %q, want %q", rawProto, err.Error(), "unsupported protocol_version")
+		}
+		if strings.Contains(err.Error(), "SECRET-PROTO-1234") || strings.Contains(err.Error(), "evil.example") || strings.Contains(err.Error(), "collector-sdk/v9") {
+			t.Fatalf("ParseRequest(%q) leaked raw protocol_version: %v", rawProto, err)
+		}
 	}
 }

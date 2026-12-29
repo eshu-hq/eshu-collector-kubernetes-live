@@ -26,6 +26,8 @@ func TestReadmePinsMatchGoMod(t *testing.T) {
 	for _, mod := range []string{
 		"github.com/eshu-hq/eshu-sdk/collector",
 		"github.com/eshu-hq/eshu-sdk/factschema",
+		"github.com/eshu-hq/eshu-sdk/otel",
+		"github.com/eshu-hq/eshu-sdk/runtimecontract",
 	} {
 		pin := ""
 		for _, line := range strings.Split(string(goMod), "\n") {

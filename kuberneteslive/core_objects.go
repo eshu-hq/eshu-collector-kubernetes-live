@@ -223,8 +223,12 @@ func collectFamily[T any](
 	fc ObjectFactContext,
 	build func(ObjectFactContext, T) (Envelope, error),
 ) error {
-	result, err := list(ctx)
-	if err != nil {
+	var result ListResult[T]
+	if err := b.recordListCall(ctx, resourceScope, func(ctx context.Context) error {
+		var listErr error
+		result, listErr = list(ctx)
+		return listErr
+	}); err != nil {
 		return err
 	}
 	if err := b.markPartial(ctx, resourceScope, result.Partial, result.Reason); err != nil {

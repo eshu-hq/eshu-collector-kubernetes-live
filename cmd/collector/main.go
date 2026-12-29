@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -15,6 +16,9 @@ import (
 	collector "github.com/eshu-hq/eshu-collector-kubernetes-live"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive/clientgo"
+	eshuotel "github.com/eshu-hq/eshu-sdk/otel"
+	"github.com/go-logr/logr"
+	"go.opentelemetry.io/otel"
 )
 
 func main() {
@@ -49,6 +53,20 @@ func runClaim(
 	getenv func(string) string,
 	now func() time.Time,
 ) error {
+	return runClaimWithOptions(ctx, args, stdin, stdout, stderr, getenv, now, nil, nil)
+}
+
+func runClaimWithOptions(
+	ctx context.Context,
+	args []string,
+	stdin io.Reader,
+	stdout io.Writer,
+	stderr io.Writer,
+	getenv func(string) string,
+	now func() time.Time,
+	configureBootstrap func(*eshuotel.CollectorConfig),
+	onRuntime func(*eshuotel.CollectorRuntime),
+) error {
 	flags := flag.NewFlagSet("collector", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	// --sdk-stdio is the documented process-adapter argument. Serving one
@@ -58,27 +76,58 @@ func runClaim(
 		return err
 	}
 	if flags.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
+		return errors.New("unexpected positional argument")
 	}
 	request, err := collector.ParseRequest(stdin)
 	if err != nil {
 		return err
 	}
+	// Silence OpenTelemetry's global stderr error handler and internal logger
+	// so OTLP exporter failures never print plain-text lines to stderr and
+	// break canonical JSON stderr purity.
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(error) {}))
+	otel.SetLogger(logr.Discard())
+
+	bootstrapCfg := collector.NewBootstrapConfig(stderr)
+	if configureBootstrap != nil {
+		configureBootstrap(&bootstrapCfg)
+	}
+	tracedCtx, rt, err := eshuotel.BootstrapCollector(ctx, bootstrapCfg, request.SDKRequest())
+	if err != nil {
+		// Never echo raw OTLP endpoint URLs or credentials to stderr.
+		return errors.New("bootstrap telemetry: invalid OTLP configuration")
+	}
+	if onRuntime != nil {
+		onRuntime(rt)
+	}
+	defer func() {
+		shutdownCtx := context.WithoutCancel(tracedCtx)
+		if shutdownErr := rt.Shutdown(shutdownCtx); shutdownErr != nil {
+			rt.Logger.WarnContext(shutdownCtx, "collector telemetry shutdown failed",
+				slog.String("reason", "shutdown_error"))
+		}
+	}()
 	// The live cluster backend resolves behind the ClientFactory seam: EKS
 	// targets through AWS and presigned STS tokens, all others from
 	// KUBECONFIG or the in-cluster service account, with a bounded retryable
 	// error when neither exists — never the terminal missing-backend shape.
-	// Wire a JSON slog logger on stderr so EKS auth failures match the
-	// handler's structured stderr lines instead of slog.Default text.
+	// Canonical JSON logs (rt.Logger) and live OTEL tracing/metrics wire into
+	// both the handler/source and clientgo EKS auth while stdout stays pure
+	// JSON collector.Result.
 	handler := collector.Handler{
-		Now: now,
-		Log: stderr,
+		Now:              now,
+		Log:              stderr,
+		Logger:           rt.Logger,
+		Tracer:           rt.Tracer(collector.TracerName),
+		Meter:            rt.Meter(collector.MeterName),
+		CollectTelemetry: rt.CollectTelemetry,
 		ClientFactory: clientgo.DefaultFactory(
 			getenv,
-			clientgo.WithLogger(slog.New(slog.NewJSONHandler(stderr, nil))),
+			clientgo.WithLogger(rt.Logger),
+			clientgo.WithTracer(rt.Tracer(clientgo.TracerName)),
 		),
 	}
-	result, cursor, err := handler.HandleWithCursor(ctx, request)
+	result, cursor, err := handler.HandleWithCursor(tracedCtx, request)
 	if err != nil {
 		return err
 	}
