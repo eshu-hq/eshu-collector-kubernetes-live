@@ -5,6 +5,7 @@ package collector
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -118,7 +119,7 @@ func TestCompleteResultSucceedsOnFittingSnapshots(t *testing.T) {
 	t.Parallel()
 
 	claim := validTestClaimForEmit()
-	result, _ := Handler{}.completeResult(claim, completeTestSnapshot(), time.Now().UTC(), generousTestLimits(), cursorPlan{})
+	result, _ := Handler{}.completeResult(context.Background(), claim, completeTestSnapshot(), time.Now().UTC(), generousTestLimits(), cursorPlan{})
 	if result.State != sdk.ResultComplete {
 		t.Fatalf("state = %q, want complete", result.State)
 	}
@@ -132,7 +133,7 @@ func TestCompleteResultRejectsABadFencingToken(t *testing.T) {
 
 	claim := validTestClaimForEmit()
 	claim.FencingToken = "seven"
-	result, _ := Handler{}.completeResult(claim, completeTestSnapshot(), time.Now().UTC(), generousTestLimits(), cursorPlan{})
+	result, _ := Handler{}.completeResult(context.Background(), claim, completeTestSnapshot(), time.Now().UTC(), generousTestLimits(), cursorPlan{})
 	if result.State != sdk.ResultTerminal {
 		t.Fatalf("state = %q, want terminal invalid_config", result.State)
 	}
@@ -143,7 +144,7 @@ func TestCompleteResultEnforcesTheRecordBudget(t *testing.T) {
 
 	limits := generousTestLimits()
 	limits.MaxRecordsPerClaim = 1
-	result, _ := Handler{}.completeResult(validTestClaimForEmit(), completeTestSnapshot(), time.Now().UTC(), limits, cursorPlan{})
+	result, _ := Handler{}.completeResult(context.Background(), validTestClaimForEmit(), completeTestSnapshot(), time.Now().UTC(), limits, cursorPlan{})
 	if result.State != sdk.ResultTerminal {
 		t.Fatalf("state = %q, want terminal record budget", result.State)
 	}
@@ -157,7 +158,7 @@ func TestCompleteResultMarksPartialSnapshots(t *testing.T) {
 
 	snap := completeTestSnapshot()
 	snap.Partial = true
-	result, _ := Handler{}.completeResult(validTestClaimForEmit(), snap, time.Now().UTC(), generousTestLimits(), cursorPlan{})
+	result, _ := Handler{}.completeResult(context.Background(), validTestClaimForEmit(), snap, time.Now().UTC(), generousTestLimits(), cursorPlan{})
 	if result.State != sdk.ResultPartial {
 		t.Fatalf("state = %q, want partial", result.State)
 	}
@@ -168,7 +169,7 @@ func TestCompleteResultEnforcesTheResultBudget(t *testing.T) {
 
 	limits := generousTestLimits()
 	limits.MaxResultBytes = 1
-	result, _ := Handler{}.completeResult(validTestClaimForEmit(), completeTestSnapshot(), time.Now().UTC(), limits, cursorPlan{})
+	result, _ := Handler{}.completeResult(context.Background(), validTestClaimForEmit(), completeTestSnapshot(), time.Now().UTC(), limits, cursorPlan{})
 	if result.State != sdk.ResultTerminal {
 		t.Fatalf("state = %q, want terminal result budget", result.State)
 	}

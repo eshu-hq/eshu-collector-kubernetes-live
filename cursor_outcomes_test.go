@@ -5,14 +5,16 @@ package collector
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // TestCursorNeverRidesAFailure proves retryable and terminal results carry no
@@ -102,8 +104,9 @@ func TestCursorRequiresCleanDigest(t *testing.T) {
 	}
 	for _, hint := range []string{"", "partial:" + strings.Repeat("a", 64), "unchanged-digest", cursorUnconfirmedSentinel} {
 		var log bytes.Buffer
+		logger := slog.New(slog.NewJSONHandler(&log, nil))
 		result := sdk.Result{State: sdk.ResultComplete, Generation: sdk.Generation{FreshnessHint: hint}}
-		out, update := applyHostCursor(result, plan, cursorBaseTime.Add(time.Hour), &log)
+		out, update := applyHostCursor(context.Background(), result, plan, cursorBaseTime.Add(time.Hour), logger)
 		if out.State != sdk.ResultComplete {
 			t.Fatalf("hint %q: State = %q, want complete (never unchanged)", hint, out.State)
 		}
@@ -114,8 +117,8 @@ func TestCursorRequiresCleanDigest(t *testing.T) {
 			update.ETag != "" || update.Serial != "" || update.WatermarkAt != "" || len(update.Metadata) != 0 {
 			t.Fatalf("hint %q: update = %+v, want bare unconfirmed sentinel", hint, update)
 		}
-		if !strings.Contains(log.String(), `"cursor_decision":"advanced","reason":"unconfirmed"`) {
-			t.Fatalf("hint %q: log = %q, want advanced:unconfirmed", hint, log.String())
+		if !strings.Contains(log.String(), `"cursor_decision":"advanced","reason":"other"`) {
+			t.Fatalf("hint %q: log = %q, want advanced:other", hint, log.String())
 		}
 	}
 }
@@ -156,14 +159,14 @@ func TestCursorReplayParity(t *testing.T) {
 	if third.result.State != sdk.ResultComplete {
 		t.Fatalf("State = %q, want complete on a different cassette path", third.result.State)
 	}
-	assertDecisions(t, third, "miss:guard_mismatch")
+	assertDecisions(t, third, "miss:other")
 
 	warn := serveWith(t, handler, replayClaim("kubernetes_live:replay-warn"),
 		map[string]any{"cassette_file": "kuberneteslive/testdata/replay-warning-partial.json"})
 	if warn.result.State != sdk.ResultPartial {
 		t.Fatalf("State = %q, want partial", warn.result.State)
 	}
-	assertDecisions(t, warn, "advanced:unconfirmed")
+	assertDecisions(t, warn, "advanced:other")
 	assertUnconfirmedSentinel(t, warn)
 }
 

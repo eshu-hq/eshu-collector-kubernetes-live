@@ -14,8 +14,8 @@ import (
 	"time"
 
 	collector "github.com/eshu-hq/eshu-collector-kubernetes-live"
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive/clientgo"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 	eshuotel "github.com/eshu-hq/eshu-sdk/otel"
 	"github.com/go-logr/logr"
 	"go.opentelemetry.io/otel"

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -100,7 +100,7 @@ func (h Handler) HandleWithCursor(ctx context.Context, request Request) (sdk.Res
 	var cursor hostCursor
 	cursor, request.Config = extractHostCursor(request.Config)
 	if cursor.invalidReason != "" {
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionIgnoredInvalid, cursor.invalidReason)
+		scopecursor.LogDecisionContext(ctx, h.cursorLogger(), scopecursor.DecisionIgnoredInvalid, cursor.invalidReason)
 	}
 	result, update, mode, limits, err := h.handle(ctx, request, started, cursor, metrics)
 	if err != nil {
@@ -193,7 +193,7 @@ func (h Handler) handle(
 		return budgetResult(claim, started, FailureInvalidConfig), nil, claimModeLive, limits, nil
 	}
 	plan := cursorPlan{cursor: cursor, fingerprint: liveConfigFingerprint(claim, target, limits)}
-	result, update := h.completeResult(claim, collected, started, limits, plan)
+	result, update := h.completeResult(ctx, claim, collected, started, limits, plan)
 	return result, update, claimModeLive, limits, nil
 }
 
@@ -241,7 +241,7 @@ func (h Handler) handleReplay(
 		return failureResult(claim, started, Failure{Class: FailureClaimDeadline}, 0), nil, limits, nil
 	}
 	plan := cursorPlan{cursor: cursor, fingerprint: replayConfigFingerprint(claim, replay, limits)}
-	result, update := h.completeResult(claim, collected, started, limits, plan)
+	result, update := h.completeResult(ctx, claim, collected, started, limits, plan)
 	return result, update, limits, nil
 }
 
@@ -311,11 +311,22 @@ func (h Handler) warnTelemetry(ctx context.Context, msg string, attrs ...slog.At
 	_, _ = fmt.Fprintf(h.Log, "%s\n", strings.TrimSpace(string(encoded)))
 }
 
+func (h Handler) cursorLogger() *slog.Logger {
+	if h.Logger != nil {
+		return h.Logger
+	}
+	if h.Log != nil {
+		return slog.New(slog.NewJSONHandler(h.Log, nil))
+	}
+	return nil
+}
+
 // completeResult builds the budgeted SDK result for one snapshot and then
 // decides its cursor. Budget failures return terminal with no cursor; a
 // result that passes every budget reaches applyHostCursor, which may replace
 // it with the zero-fact unchanged outcome.
 func (h Handler) completeResult(
+	ctx context.Context,
 	claim sdk.Claim,
 	collected kuberneteslive.CollectedSnapshot,
 	started time.Time,
@@ -360,7 +371,7 @@ func (h Handler) completeResult(
 		h.logFailure(claim, FailureResultBudget)
 		return budgetResult(claim, started, FailureResultBudget), nil
 	}
-	result, update := applyHostCursor(result, plan, h.now(), h.Log)
+	result, update := applyHostCursor(ctx, result, plan, h.now(), h.cursorLogger())
 	h.logSuccess(claim, result)
 	return result, update
 }
