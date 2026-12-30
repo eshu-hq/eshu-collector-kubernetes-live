@@ -4,6 +4,8 @@
 package collector
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -415,4 +417,77 @@ func stringify(v any) string {
 		return ""
 	}
 	return string(encoded)
+}
+
+func assertCanonicalLogFields(t *testing.T, rec map[string]any, wantTraceID string, requireSpanAndInfo bool) {
+	t.Helper()
+	if rec["service_name"] != ServiceName ||
+		rec["component"] != CollectorKind ||
+		rec["runtime_role"] != "collector" ||
+		rec["trace_id"] != wantTraceID {
+		t.Fatalf("canonical log missing fields: %v", rec)
+	}
+	if requireSpanAndInfo {
+		if rec["severity_text"] != "INFO" {
+			t.Fatalf("canonical scope_cursor log severity_text = %v, want INFO (%v)", rec["severity_text"], rec)
+		}
+		if spanID, _ := rec["span_id"].(string); spanID == "" {
+			t.Fatalf("canonical scope_cursor log missing span_id: %v", rec)
+		}
+	}
+}
+
+// TestHandlerCursorLoggerRoutesExclusivelyToLogger proves Handler.cursorLogger
+// prefers h.Logger over the h.Log fallback for every scope_cursor record,
+// including DecisionIgnoredInvalid on malformed host_scope_cursor input.
+func TestHandlerCursorLoggerRoutesExclusivelyToLogger(t *testing.T) {
+	t.Parallel()
+
+	var loggerBuf, logBuf bytes.Buffer
+	tc := &sdk.TraceContext{Traceparent: testTraceparent}
+	tracedCtx, rt, _ := newIsolatedRuntime(t, &loggerBuf, tc)
+	defer func() { _ = rt.Shutdown(context.WithoutCancel(tracedCtx)) }()
+
+	handler := Handler{
+		Now: func() time.Time { return cursorBaseTime },
+		ClientFactory: kuberneteslive.ClientFactoryFunc(func(context.Context, kuberneteslive.ClusterTarget) (kuberneteslive.Client, error) {
+			return newCursorClient(cursorDeployment("web", "img:1")), nil
+		}),
+		Log:    &logBuf,
+		Logger: rt.Logger,
+	}
+	cfg := withHostCursor(handlerTargetConfig(), "not-an-object")
+	if _, _, err := handler.HandleWithCursor(tracedCtx, Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           handlerClaim(),
+		Contract:        Contract(),
+		Config:          cfg,
+		TraceContext:    tc,
+	}); err != nil {
+		t.Fatalf("HandleWithCursor() error = %v", err)
+	}
+
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(loggerBuf.String()), "\n") {
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("logger line %q is not valid JSON: %v", line, err)
+		}
+		if rec["event"] != "scope_cursor" {
+			continue
+		}
+		assertCanonicalLogFields(t, rec, testTraceID, true)
+		entry, _ := rec["cursor_decision"].(string)
+		if reason, _ := rec["reason"].(string); reason != "" {
+			entry += ":" + reason
+		}
+		got = append(got, entry)
+	}
+	want := "ignored_invalid:" + scopecursor.InvalidReasonNotObject + ",miss"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("Logger scope_cursor decisions = %q, want %q\nloggerBuf:\n%s", strings.Join(got, ","), want, loggerBuf.String())
+	}
+	if strings.Contains(logBuf.String(), `"scope_cursor"`) {
+		t.Fatalf("Log fallback buffer unexpectedly received scope_cursor record:\n%s", logBuf.String())
+	}
 }

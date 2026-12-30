@@ -198,7 +198,9 @@ func applyHostCursor(ctx context.Context, result sdk.Result, plan cursorPlan, no
 	}
 	digest := result.Generation.FreshnessHint
 	if degradedResult(result) || !strings.HasPrefix(digest, cleanDigestPrefix) {
-		scopecursor.LogDecisionContext(ctx, logger, scopecursor.DecisionAdvanced, "unconfirmed")
+		// Under collector/v0.6.0's closed reason vocabulary, degraded/unconfirmed
+		// sentinel advances normalize to "other".
+		scopecursor.LogDecisionContext(ctx, logger, scopecursor.DecisionAdvanced, "other")
 		return result, &scopecursor.Update{CursorValue: cursorUnconfirmedSentinel}
 	}
 	cursor := plan.cursor
@@ -207,9 +209,11 @@ func applyHostCursor(ctx context.Context, result sdk.Result, plan cursorPlan, no
 	case !cursor.found:
 		decision = scopecursor.DecisionMiss
 	case cursor.state.CursorValue == cursorUnconfirmedSentinel:
-		decision, reason = scopecursor.DecisionMiss, "unconfirmed"
+		// Under collector/v0.6.0's closed reason vocabulary, unconfirmed-sentinel
+		// recovery misses and guard-mismatch misses both normalize to "other".
+		decision, reason = scopecursor.DecisionMiss, "other"
 	case !scopecursor.GuardMatch(cursor.state, plan.fingerprint, cursorDigestVersion):
-		decision, reason = scopecursor.DecisionMiss, "guard_mismatch"
+		decision, reason = scopecursor.DecisionMiss, "other"
 	case scopecursor.BackstopDue(cursor.state, now, cursorBackstopMaxAge):
 		decision = scopecursor.DecisionBackstopForced
 	case cursor.state.CursorValue == digest:
