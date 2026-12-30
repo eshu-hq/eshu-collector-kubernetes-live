@@ -4,18 +4,19 @@
 package collector
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"io"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // The host-owned scope cursor is a Class D canonical
@@ -190,14 +191,16 @@ func hashFingerprint(input fingerprintInput) string {
 //     unchanged with the cursor preserved.
 //   - any other clean complete result emits in full and advances the cursor
 //     to its digest with fresh guard metadata.
-func applyHostCursor(result sdk.Result, plan cursorPlan, now time.Time, log io.Writer) (sdk.Result, *scopecursor.Update) {
+func applyHostCursor(ctx context.Context, result sdk.Result, plan cursorPlan, now time.Time, logger *slog.Logger) (sdk.Result, *scopecursor.Update) {
 	switch result.State {
 	case sdk.ResultRetryable, sdk.ResultTerminal:
 		return result, nil
 	}
 	digest := result.Generation.FreshnessHint
 	if degradedResult(result) || !strings.HasPrefix(digest, cleanDigestPrefix) {
-		scopecursor.LogDecision(log, scopecursor.DecisionAdvanced, "unconfirmed")
+		// Under collector/v0.6.0's closed reason vocabulary, degraded/unconfirmed
+		// sentinel advances normalize to "other".
+		scopecursor.LogDecisionContext(ctx, logger, scopecursor.DecisionAdvanced, "other")
 		return result, &scopecursor.Update{CursorValue: cursorUnconfirmedSentinel}
 	}
 	cursor := plan.cursor
@@ -206,19 +209,21 @@ func applyHostCursor(result sdk.Result, plan cursorPlan, now time.Time, log io.W
 	case !cursor.found:
 		decision = scopecursor.DecisionMiss
 	case cursor.state.CursorValue == cursorUnconfirmedSentinel:
-		decision, reason = scopecursor.DecisionMiss, "unconfirmed"
+		// Under collector/v0.6.0's closed reason vocabulary, unconfirmed-sentinel
+		// recovery misses and guard-mismatch misses both normalize to "other".
+		decision, reason = scopecursor.DecisionMiss, "other"
 	case !scopecursor.GuardMatch(cursor.state, plan.fingerprint, cursorDigestVersion):
-		decision, reason = scopecursor.DecisionMiss, "guard_mismatch"
+		decision, reason = scopecursor.DecisionMiss, "other"
 	case scopecursor.BackstopDue(cursor.state, now, cursorBackstopMaxAge):
 		decision = scopecursor.DecisionBackstopForced
 	case cursor.state.CursorValue == digest:
-		scopecursor.LogDecision(log, scopecursor.DecisionUnchanged, "")
+		scopecursor.LogDecisionContext(ctx, logger, scopecursor.DecisionUnchanged, "")
 		return unchangedResult(result), &scopecursor.Update{
 			CursorValue: cursor.state.CursorValue,
 			Metadata:    maps.Clone(cursor.state.Metadata),
 		}
 	}
-	scopecursor.LogDecision(log, decision, reason)
+	scopecursor.LogDecisionContext(ctx, logger, decision, reason)
 	return result, &scopecursor.Update{
 		CursorValue: digest,
 		Metadata:    scopecursor.NewMetadata(plan.fingerprint, cursorDigestVersion, now, nil),

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // cursorBaseTime pins the handler clock for the cursor tests so full_at and

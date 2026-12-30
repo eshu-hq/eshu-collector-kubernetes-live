@@ -63,8 +63,8 @@ func TestHostScopeCursorFailsOpenToFullScan(t *testing.T) {
 	t.Parallel()
 
 	golden, goldenLog := hostScopeCursorHandle(t, handlerTargetConfig())
-	if strings.Count(goldenLog, "scope_cursor") != 1 ||
-		!strings.Contains(goldenLog, `{"event":"scope_cursor","cursor_decision":"miss"}`) {
+	if strings.Count(goldenLog, `"event":"scope_cursor"`) != 1 ||
+		!strings.Contains(goldenLog, `"event":"scope_cursor","cursor_decision":"miss"}`) {
 		t.Fatalf("baseline log = %q, want exactly one miss decision", goldenLog)
 	}
 
@@ -82,7 +82,7 @@ func TestHostScopeCursorFailsOpenToFullScan(t *testing.T) {
 			"metadata":     map[string]any{"config_fingerprint": "abc", "digest_version": "1"},
 			"cas_version":  float64(3),
 			"updated_at":   "2026-12-27T11:00:00Z",
-		}, "", `"cursor_decision":"miss","reason":"guard_mismatch"`},
+		}, "", `"cursor_decision":"miss","reason":"other"`},
 		{"null", nil, "", `"cursor_decision":"miss"}`},
 		{"not an object", "just-a-string", "not_object", `"cursor_decision":"miss"}`},
 		{"unknown field", map[string]any{"surprise": "x"}, "decode_failed", `"cursor_decision":"miss"}`},
@@ -104,11 +104,11 @@ func TestHostScopeCursorFailsOpenToFullScan(t *testing.T) {
 			}
 			switch tc.wantInvalid {
 			case "":
-				if strings.Count(log, "scope_cursor") != 1 {
+				if strings.Count(log, `"event":"scope_cursor"`) != 1 {
 					t.Fatalf("log = %q, want exactly one decision line", log)
 				}
 			default:
-				if strings.Count(log, "scope_cursor") != 2 ||
+				if strings.Count(log, `"event":"scope_cursor"`) != 2 ||
 					!strings.Contains(log, `"cursor_decision":"ignored_invalid"`) ||
 					!strings.Contains(log, `"reason":"`+tc.wantInvalid+`"`) {
 					t.Fatalf("log = %q, want one ignored_invalid line with reason %q plus one decision", log, tc.wantInvalid)

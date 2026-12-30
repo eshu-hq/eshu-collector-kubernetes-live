@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 	eshuotel "github.com/eshu-hq/eshu-sdk/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -181,25 +181,25 @@ func TestHandleEmitsLiveTelemetryWithExplicitBoundsAndClosedLabels(t *testing.T)
 			sawSnapshot, sawPing, sawListDeployments)
 	}
 
-	// Verify Source.Logger emitted canonical JSON on stderr with W3C trace_id.
-	var sawSourceLog bool
+	// Verify Source.Logger and cursorLogger emitted canonical JSON on stderr
+	// with W3C trace correlation.
+	var sawSourceLog, sawCursorLog bool
 	for _, line := range strings.Split(strings.TrimSpace(stderr.String()), "\n") {
 		var rec map[string]any
 		if err := json.Unmarshal([]byte(line), &rec); err != nil {
 			t.Fatalf("stderr line %q is not valid JSON: %v", line, err)
 		}
-		if rec["message"] == "kubernetes live snapshot completed" {
+		switch {
+		case rec["message"] == "kubernetes live snapshot completed":
 			sawSourceLog = true
-			if rec["service_name"] != ServiceName ||
-				rec["component"] != CollectorKind ||
-				rec["runtime_role"] != "collector" ||
-				rec["trace_id"] != testTraceID {
-				t.Fatalf("canonical source log missing fields: %v", rec)
-			}
+			assertCanonicalLogFields(t, rec, testTraceID, false)
+		case rec["event"] == "scope_cursor":
+			sawCursorLog = true
+			assertCanonicalLogFields(t, rec, testTraceID, true)
 		}
 	}
-	if !sawSourceLog {
-		t.Fatalf("stderr missing canonical source completion log:\n%s", stderr.String())
+	if !sawSourceLog || !sawCursorLog {
+		t.Fatalf("stderr missing canonical logs (source=%v cursor=%v):\n%s", sawSourceLog, sawCursorLog, stderr.String())
 	}
 }
 

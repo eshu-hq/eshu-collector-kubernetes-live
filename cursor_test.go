@@ -4,14 +4,16 @@
 package collector
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-kubernetes-live/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // TestCursorFirstClaimAdvancesToSnapshotDigest proves a claim with no host
@@ -165,17 +167,17 @@ func TestCursorGuardAndBackstopForceFullEmit(t *testing.T) {
 		{
 			"fingerprint mismatch", handlerTargetConfig(),
 			guardedCursor(digest, strings.Repeat("0", 64), cursorDigestVersion, now.Add(-time.Hour)),
-			sdk.ResultComplete, "miss:guard_mismatch",
+			sdk.ResultComplete, "miss:other",
 		},
 		{
 			"config changed", changedConfig,
 			guardedCursor(digest, fingerprint, cursorDigestVersion, now.Add(-time.Hour)),
-			sdk.ResultComplete, "miss:guard_mismatch",
+			sdk.ResultComplete, "miss:other",
 		},
 		{
 			"digest version mismatch", handlerTargetConfig(),
 			guardedCursor(digest, fingerprint, "k8s-live-cursor-v0", now.Add(-time.Hour)),
-			sdk.ResultComplete, "miss:guard_mismatch",
+			sdk.ResultComplete, "miss:other",
 		},
 		{
 			"backstop exactly 24h", handlerTargetConfig(),
@@ -255,7 +257,7 @@ func TestCursorDegradedScanAdvancesToUnconfirmedSentinel(t *testing.T) {
 			if first.result.State != tc.wantState {
 				t.Fatalf("State = %q, want %q", first.result.State, tc.wantState)
 			}
-			assertDecisions(t, first, "advanced:unconfirmed")
+			assertDecisions(t, first, "advanced:other")
 			assertUnconfirmedSentinel(t, first)
 
 			// A guard-matching cursor equal to the degraded digest must still
@@ -266,7 +268,7 @@ func TestCursorDegradedScanAdvancesToUnconfirmedSentinel(t *testing.T) {
 			if second.result.State != tc.wantState || len(second.result.Facts) == 0 {
 				t.Fatalf("State = %q facts = %d, want %q with every fact kept", second.result.State, len(second.result.Facts), tc.wantState)
 			}
-			assertDecisions(t, second, "advanced:unconfirmed")
+			assertDecisions(t, second, "advanced:other")
 			assertUnconfirmedSentinel(t, second)
 
 			// A stored unconfirmed sentinel (persisted bare or even with
@@ -277,7 +279,7 @@ func TestCursorDegradedScanAdvancesToUnconfirmedSentinel(t *testing.T) {
 			if third.result.State != tc.wantState || len(third.result.Facts) == 0 {
 				t.Fatalf("State = %q facts = %d, want %q with every fact kept", third.result.State, len(third.result.Facts), tc.wantState)
 			}
-			assertDecisions(t, third, "advanced:unconfirmed")
+			assertDecisions(t, third, "advanced:other")
 			assertUnconfirmedSentinel(t, third)
 		})
 	}
@@ -349,7 +351,7 @@ func TestCursorCleanDegradedCleanRecoveryDoesNotStrandGraph(t *testing.T) {
 			if claim3.result.State != sdk.ResultComplete {
 				t.Fatalf("claim3 State = %q, want complete (must not strand graph on degraded B via unchanged)", claim3.result.State)
 			}
-			assertDecisions(t, claim2, "advanced:unconfirmed")
+			assertDecisions(t, claim2, "advanced:other")
 			assertUnconfirmedSentinel(t, claim2)
 			if len(claim3.result.Facts) != len(claim1.result.Facts) {
 				t.Fatalf("claim3 facts = %d, want full snapshot %d", len(claim3.result.Facts), len(claim1.result.Facts))
@@ -358,7 +360,7 @@ func TestCursorCleanDegradedCleanRecoveryDoesNotStrandGraph(t *testing.T) {
 				t.Fatalf("claim3 FreshnessHint = %q, want %q", claim3.result.Generation.FreshnessHint, digestA)
 			}
 			assertValidResult(t, claim3.result)
-			assertDecisions(t, claim3, "miss:unconfirmed")
+			assertDecisions(t, claim3, "miss:other")
 			cursor3 := claim3.wireCursor(t)
 			if cursor3["cursor_value"] != digestA {
 				t.Fatalf("claim3 cursor_value = %v, want restored %q", cursor3["cursor_value"], digestA)
@@ -394,7 +396,7 @@ func TestCursorStoredSentinelNeverMatchesUnchanged(t *testing.T) {
 	if clean.result.State != sdk.ResultComplete || len(clean.result.Facts) == 0 {
 		t.Fatalf("clean State = %q facts = %d, want full complete", clean.result.State, len(clean.result.Facts))
 	}
-	assertDecisions(t, clean, "miss:unconfirmed")
+	assertDecisions(t, clean, "miss:other")
 	if clean.wireCursor(t)["cursor_value"] != clean.result.Generation.FreshnessHint {
 		t.Fatalf("clean cursor_value = %v, want clean digest %q", clean.wireCursor(t)["cursor_value"], clean.result.Generation.FreshnessHint)
 	}
@@ -415,4 +417,77 @@ func stringify(v any) string {
 		return ""
 	}
 	return string(encoded)
+}
+
+func assertCanonicalLogFields(t *testing.T, rec map[string]any, wantTraceID string, requireSpanAndInfo bool) {
+	t.Helper()
+	if rec["service_name"] != ServiceName ||
+		rec["component"] != CollectorKind ||
+		rec["runtime_role"] != "collector" ||
+		rec["trace_id"] != wantTraceID {
+		t.Fatalf("canonical log missing fields: %v", rec)
+	}
+	if requireSpanAndInfo {
+		if rec["severity_text"] != "INFO" {
+			t.Fatalf("canonical scope_cursor log severity_text = %v, want INFO (%v)", rec["severity_text"], rec)
+		}
+		if spanID, _ := rec["span_id"].(string); spanID == "" {
+			t.Fatalf("canonical scope_cursor log missing span_id: %v", rec)
+		}
+	}
+}
+
+// TestHandlerCursorLoggerRoutesExclusivelyToLogger proves Handler.cursorLogger
+// prefers h.Logger over the h.Log fallback for every scope_cursor record,
+// including DecisionIgnoredInvalid on malformed host_scope_cursor input.
+func TestHandlerCursorLoggerRoutesExclusivelyToLogger(t *testing.T) {
+	t.Parallel()
+
+	var loggerBuf, logBuf bytes.Buffer
+	tc := &sdk.TraceContext{Traceparent: testTraceparent}
+	tracedCtx, rt, _ := newIsolatedRuntime(t, &loggerBuf, tc)
+	defer func() { _ = rt.Shutdown(context.WithoutCancel(tracedCtx)) }()
+
+	handler := Handler{
+		Now: func() time.Time { return cursorBaseTime },
+		ClientFactory: kuberneteslive.ClientFactoryFunc(func(context.Context, kuberneteslive.ClusterTarget) (kuberneteslive.Client, error) {
+			return newCursorClient(cursorDeployment("web", "img:1")), nil
+		}),
+		Log:    &logBuf,
+		Logger: rt.Logger,
+	}
+	cfg := withHostCursor(handlerTargetConfig(), "not-an-object")
+	if _, _, err := handler.HandleWithCursor(tracedCtx, Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           handlerClaim(),
+		Contract:        Contract(),
+		Config:          cfg,
+		TraceContext:    tc,
+	}); err != nil {
+		t.Fatalf("HandleWithCursor() error = %v", err)
+	}
+
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(loggerBuf.String()), "\n") {
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("logger line %q is not valid JSON: %v", line, err)
+		}
+		if rec["event"] != "scope_cursor" {
+			continue
+		}
+		assertCanonicalLogFields(t, rec, testTraceID, true)
+		entry, _ := rec["cursor_decision"].(string)
+		if reason, _ := rec["reason"].(string); reason != "" {
+			entry += ":" + reason
+		}
+		got = append(got, entry)
+	}
+	want := "ignored_invalid:" + scopecursor.InvalidReasonNotObject + ",miss"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("Logger scope_cursor decisions = %q, want %q\nloggerBuf:\n%s", strings.Join(got, ","), want, loggerBuf.String())
+	}
+	if strings.Contains(logBuf.String(), `"scope_cursor"`) {
+		t.Fatalf("Log fallback buffer unexpectedly received scope_cursor record:\n%s", logBuf.String())
+	}
 }

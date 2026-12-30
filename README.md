@@ -154,7 +154,7 @@ Crossplane grant in
 
 ## What is proven
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.5.0`,
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.6.0`,
 `github.com/eshu-hq/eshu-sdk/factschema v0.3.0`,
 `github.com/eshu-hq/eshu-sdk/otel v0.1.0`, and
 `github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0`. Proof carried by the
