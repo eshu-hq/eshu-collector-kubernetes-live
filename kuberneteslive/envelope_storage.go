@@ -8,7 +8,7 @@ import (
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 )
 
-// Envelope builders for the #39 storage, configuration, and controller
+// Envelope builders for storage, configuration, and controller
 // object families. Every builder is metadata-only: counts, names, and
 // declared shape, never data values.
 

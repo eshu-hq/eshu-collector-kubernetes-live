@@ -15,7 +15,7 @@ import (
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 )
 
-// Optional CRD facts (eshu-hq/eshu-collector-kubernetes-live#40): the neutral
+// Optional CRD facts: the neutral
 // views of External Secrets Operator ExternalSecrets, Secrets Store CSI
 // SecretProviderClasses, Gateway API routes, and Argo CD / Flux applications,
 // and the builder pass that turns them into facts. The client-go adapter
@@ -65,8 +65,7 @@ const (
 	OptionalProbeRejected = "rejected"
 )
 
-// ExternalSecret provider resolution outcomes
-// (eshu-hq/eshu-collector-kubernetes-live#45). The adapter counts one outcome
+// ExternalSecret provider resolution outcomes. The adapter counts one outcome
 // per ExternalSecret it tried to resolve from SecretStore and
 // ClusterSecretStore metadata; every outcome but resolved leaves Provider
 // empty, so downstream bridges fail closed.

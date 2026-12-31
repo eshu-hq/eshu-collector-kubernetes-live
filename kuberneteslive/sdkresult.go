@@ -11,9 +11,8 @@ import (
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 )
 
-// This file is new in the extraction (no in-tree origin): it is the boundary
-// where the collector-owned emission model meets the published SDK wire
-// contract. Outcomes map to SDK ResultState as follows:
+// This file is the boundary where the collector-owned emission model meets the
+// published SDK wire contract. Outcomes map to SDK ResultState as follows:
 //
 //   - envelopes committed -> "complete"
 //   - ok=false, batch exhausted -> "complete" with zero facts, or "unchanged"
@@ -22,9 +21,8 @@ import (
 //     kubernetes_live.warning facts (already in-band in the envelopes)
 //   - cancellation -> no result
 //
-// The retryable set for transient API-server errors is a cutover follow-up
-// (SHIM_MAP §6.4); this proof returns what the source yields and lets the
-// host classify transport errors.
+// Transient API-server errors are classified at the handler boundary so the
+// host can apply bounded retry backoff.
 
 // SDKProtocolVersion is the collector extension wire contract this producer
 // speaks (mirrors the SDK const so a bump is a deliberate edit).
@@ -90,23 +88,17 @@ func ExhaustedResult(claim sdkcollector.Claim) sdkcollector.Result {
 // SourceSystem is claim-aligned, not envelope-verbatim: the published SDK
 // contract (collector/validation.go validateSourceRef) requires every fact's
 // source_ref.source_system to equal the claim's source_system, so the
-// in-tree per-fact family value (posture facts carry "secrets_iam_posture"
-// inside a "kubernetes_live" scope) cannot travel verbatim on the wire. The
-// dual-kind emission is preserved where the contract allows it: the 6 posture
-// fact kinds stay distinct (no posture fact is renormalized into a
-// kubernetes_live.* kind), and the component manifest plus CoreFacts
-// authorizations declare the per-kind family mapping the host stamps
-// downstream. Flagged for reviewer attention in the proof PR.
+// per-fact family value (posture facts carry "secrets_iam_posture" inside a
+// "kubernetes_live" scope) stays on the internal envelope while the wire fact
+// uses claim.SourceSystem. The dual-kind emission is preserved where the
+// contract allows it: the posture fact kinds stay distinct (no posture fact is
+// renormalized into a kubernetes_live.* kind), and the component manifest plus
+// CoreFacts authorizations declare the per-kind mapping.
 //
-// SourceURI is re-sanitized at the boundary for every fact. The
-// kubernetes_live seam already sanitizes in-tree (idempotent here); the
-// posture seam carries the operator URI verbatim pre-extraction (known gap,
-// pinned on the internal envelope by the parity test), and the SDK contract
-// (validateSourceURI) refuses credential-bearing URIs. The boundary therefore
-// applies the same sanitizeURL rule to posture facts. An operator target with
-// no SourceURI still yields a wire-invalid empty URI (the contract requires
-// it non-empty): configuring source_uri per target is an open cutover item,
-// recorded in the proof README, not silently defaulted here.
+// SourceURI is re-sanitized at the boundary for every fact so credential-
+// bearing URIs can never cross the SDK contract (validateSourceURI). An
+// operator target with no SourceURI still yields a wire-invalid empty URI
+// because the contract requires it non-empty rather than silently defaulting.
 func sdkFact(claim sdkcollector.Claim, envelope Envelope) sdkcollector.Fact {
 	return sdkcollector.Fact{
 		Kind:             envelope.FactKind,

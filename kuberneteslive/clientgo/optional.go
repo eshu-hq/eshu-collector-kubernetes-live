@@ -17,7 +17,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
-// Optional CRD collection (eshu-hq/eshu-collector-kubernetes-live#40).
+// Optional CRD collection.
 //
 // Each optional family is probed with one per-group-version discovery lookup
 // (ServerResourcesForGroupVersionWithContext, so a cancelled claim stops

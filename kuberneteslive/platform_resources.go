@@ -17,7 +17,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/redact"
 )
 
-// Platform controller resources (eshu-hq/eshu-collector-kubernetes-live#48):
+// Platform controller resources:
 // Argo CD AppProjects, Crossplane Configurations, ProviderConfigs and
 // dynamic Claims/XRs, Karpenter NodePools and EC2NodeClasses, and Grafana
 // Operator dashboards and folders. Each one becomes one

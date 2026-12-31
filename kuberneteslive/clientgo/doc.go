@@ -4,12 +4,6 @@
 // Package clientgo is the live cluster backend for the Kubernetes live
 // collector: the client-go adapter behind the kuberneteslive.ClientFactory seam.
 //
-// Provenance: ported from go/internal/collector/kuberneteslive/clientgo/ in
-// eshu-hq/eshu, with the in-tree
-// go/internal/collector/kuberneteslive import rewritten to this module's
-// kuberneteslive package. Nothing else in the mapping changes, so the redaction
-// and parity proofs the emission core carries still describe this adapter.
-//
 // The adapter is the only place client-go and the Kubernetes typed API are
 // imported, so the collector source stays backend-neutral and unit-testable
 // with fakes. It authenticates read-only through either the in-cluster

@@ -15,8 +15,8 @@
 # work); the weekly schedule runs every default-on lane (fail closed) and
 # files an issue through file-findings when the security lanes fail.
 #
-# Fixture classification (Eshu #9200 lesson: JSON under code paths is code):
-# kuberneteslive/testdata/8859-parity-kubernetes-live.json is read by
+# Fixture classification (JSON under code paths is code):
+# kuberneteslive/testdata/parity-kubernetes-live.json is read by
 # kuberneteslive/proof_parity_test.go and manifest_test.go; manifest.yaml is
 # go:embed'ed by manifest_embed.go and read by manifest_test.go and
 # release_version_test.go; grant.example.json is read by manifest_test.go;
@@ -90,6 +90,7 @@ jobs:
               - '.golangci.yml'
               - 'Makefile'
             fixtures:
+              - 'testdata/**'
               - 'kuberneteslive/testdata/**'
               - '**/*.json'
               - 'manifest.yaml'
@@ -121,7 +122,7 @@ jobs:
     # changes is skipped, so allowing skipped changes keeps the sweep
     # running (fail closed if changes fails).
     if: ${{ !cancelled() && (needs.changes.result == 'success' || needs.changes.result == 'skipped') }}
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     with:
       module: eshu-collector-kubernetes-live
       working-directory: .
@@ -132,6 +133,8 @@ jobs:
       image-tag: eshu-collector-kubernetes-live:ci
       run-lint: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}
       run-test: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.image == 'true' }}
+      run-conformance: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}
+      conformance-command: 'go test ./... -run TestProducerFixtureConformance -count=1'
       run-race: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}
       run-shell: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.shell == 'true' }}
       # The replace-directive ban used to be a local lint step; the

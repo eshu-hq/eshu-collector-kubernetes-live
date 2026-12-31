@@ -10,10 +10,9 @@ import (
 	"time"
 )
 
-// Boundary and redaction proofs ported verbatim from the in-tree unit
-// tests, split from ported_unit_test.go under the 500-line cap: envelope
-// validation, URL sanitization, credential persistence, and config
-// validation.
+// Boundary and redaction proofs split from ported_unit_test.go under the
+// 500-line cap: envelope validation, URL sanitization, credential persistence,
+// and config validation.
 
 func TestPortedEnvelopeBoundaryValidation(t *testing.T) {
 	t.Parallel()

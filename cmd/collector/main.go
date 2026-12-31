@@ -132,7 +132,7 @@ func runClaimWithOptions(
 		return err
 	}
 	// Encode writes the result with the optional additive top-level cursor
-	// object (eshu-hq/eshu#13386). With no cursor the bytes equal
+	// object. With no cursor the bytes equal
 	// json.Marshal(result); a cursor on a retryable or terminal result is
 	// refused before any byte is written.
 	if err := scopecursor.Encode(stdout, result, cursor); err != nil {

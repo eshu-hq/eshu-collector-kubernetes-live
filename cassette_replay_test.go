@@ -107,12 +107,11 @@ func TestCassetteClaimResultValidates(t *testing.T) {
 	}
 }
 
-// TestRecordWithoutClusterYieldsNoFacts documents the record verdict for #24:
-// record capture is not portable over the stdio claim plane. Without a live
-// cluster backend (and with no cassette configured) a claim against a
-// configured target returns terminal collection_failed with zero facts —
-// there is nothing to capture. Recording stays in-tree; this satellite only
-// replays.
+// TestRecordWithoutClusterYieldsNoFacts verifies that record capture is not
+// supported over the stdio claim plane. Without a live cluster backend (and
+// with no cassette configured) a claim against a configured target returns
+// terminal collection_failed with zero facts — there is nothing to capture.
+// This collector only supports cassette replay and live collection.
 func TestRecordWithoutClusterYieldsNoFacts(t *testing.T) {
 	t.Parallel()
 

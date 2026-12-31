@@ -10,7 +10,7 @@ import "context"
 
 // matchSelectors emits one kubernetes_live.relationship selector_match fact
 // for every Service whose label selector is a subset of a Pod's labels within
-// the same namespace (issue #5437). It runs after collectWorkloads so
+// the same namespace. It runs after collectWorkloads so
 // b.podLabelIndex is fully populated, and before collectIngresses (order
 // relative to ingresses does not matter; this keeps run() grouped by
 // dependency: Services and Pods must both be indexed first).

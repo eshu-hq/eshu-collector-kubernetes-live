@@ -7,9 +7,9 @@ import "context"
 
 // Provenance: ported verbatim from
 // go/internal/collector/kuberneteslive/client.go at core commit 95dfc56ebb54.
-// These backend-neutral, metadata-only views are the seam between the
-// collector source and the Kubernetes API adapter; the adapter lives outside
-// this proof (live-backend cutover) while test fakes implement Client here.
+// These backend-neutral, metadata-only views form the seam between the
+// collector source and the Kubernetes API adapter (`kuberneteslive/clientgo`),
+// while test fakes implement Client here.
 
 // ObjectMeta is the backend-neutral, metadata-only view of one Kubernetes
 // object. It deliberately excludes any spec field that could carry secret

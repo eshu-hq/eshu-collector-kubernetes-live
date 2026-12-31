@@ -13,27 +13,20 @@ import (
 )
 
 // Provenance: File/Scope/Fact, the schema_version "1" validation, and the
-// envelope mapping are ported from go/internal/replay/cassette/format.go and
-// go/internal/replay/cassette/source.go at core commit 95dfc56ebb54. The
-// satellite replays one scope per claim (the claim selects the scope), so the
-// multi-scope Next/drain cursor of the in-tree Source is replaced by
-// ReplayClaimedScope. The in-tree Postgres commit boundary has no satellite
-// analogue (the host commits); parity is proved at sdk.Result level.
+// Cassette replay loads one recorded scope per claim (the claim selects the
+// scope) via ReplayClaimedScope; the extension host owns the commit boundary,
+// so replay parity is proved at sdk.Result level.
 //
-// Deliberate deviations from the in-tree source, both dictated by the
-// satellite contract:
-//   - SourceConfidence defaults to reported (SourceConfidenceReported), not
-//     the in-tree observed: the satellite contract declares only reported,
-//     and the SDK validator rejects anything else.
+// Replay contract notes:
+//   - SourceConfidence defaults to reported (SourceConfidenceReported),
+//     matching the collector contract accepted by the SDK validator.
 //   - Partial derives from the replayed envelopes: the cassette schema
 //     carries no partial bit, so a scope that replays warning facts maps to
 //     a partial snapshot (the live builder emits warnings exactly when
 //     evidence is degraded). A warning-free scope replays complete.
 
 // CassetteSchemaVersion is the only cassette schema version this collector
-// replays. It mirrors the in-tree cassette.SchemaVersionV1: cassettes are
-// recorded and canonicalized in-tree (or by dev tooling) and only replayed
-// here, so writer and reader must agree on one version literal.
+// replays, matching the v1 recorded cassette format.
 const CassetteSchemaVersion = "1"
 
 // File is the root document of a cassette JSON file. Each scope entry carries
@@ -105,8 +98,8 @@ type Fact struct {
 	// CollectorKind is the collector that produced the fact. Falls back to
 	// the parent scope's CollectorKind when empty.
 	CollectorKind string `json:"collector_kind,omitempty"`
-	// FencingToken is the generation fencing token. Defaults to 1, matching
-	// the in-tree replay when the cassette leaves it unset.
+	// FencingToken is the generation fencing token. Defaults to 1 when the
+	// cassette leaves it unset.
 	FencingToken int64 `json:"fencing_token,omitempty"`
 	// SourceConfidence is the evidence quality label. Defaults to reported:
 	// the satellite contract declares no other confidence.
@@ -131,8 +124,7 @@ func (f Fact) sourceRecordID() string {
 	return f.StableFactKey
 }
 
-// fencingToken returns the effective fencing token, defaulting to 1 like the
-// in-tree replay.
+// fencingToken returns the effective fencing token, defaulting to 1.
 func (f Fact) fencingToken() int64 {
 	if f.FencingToken > 0 {
 		return f.FencingToken
@@ -149,10 +141,8 @@ func (f Fact) collectorKind(scopeCollectorKind string) string {
 	return scopeCollectorKind
 }
 
-// sourceConfidence returns the effective source confidence label. Unlike the
-// in-tree replay (which defaults to observed), the satellite defaults to
-// reported: the satellite contract declares only reported and the SDK
-// validator rejects anything else.
+// sourceConfidence returns the effective source confidence label, defaulting
+// to reported so every emitted fact satisfies the collector contract.
 func (f Fact) sourceConfidence() string {
 	if sc := strings.TrimSpace(f.SourceConfidence); sc != "" {
 		return sc
@@ -160,10 +150,9 @@ func (f Fact) sourceConfidence() string {
 	return SourceConfidenceReported
 }
 
-// DeriveFactID returns the fact_id a cassette-replayed envelope carries. It
-// ports the in-tree cassette.DeriveFactID verbatim: a StableID over the
-// CassetteReplay namespace keyed by scope, generation, and stable fact key,
-// so every replay of the same cassette stamps the same fact_ids.
+// DeriveFactID returns the deterministic fact_id a cassette-replayed envelope
+// carries: a StableID over the CassetteReplay namespace keyed by scope,
+// generation, and stable fact key, so every replay stamps the same fact_ids.
 func DeriveFactID(scopeID, generationID, stableFactKey string) string {
 	return stableID("CassetteReplay", map[string]any{
 		"scope_id":        scopeID,
@@ -268,10 +257,8 @@ func (f Fact) validate() error {
 }
 
 // ReplayClaimedScope replays the one cassette scope whose scope ID matches the
-// claim and returns it as a collected snapshot. It is the satellite analogue
-// of the in-tree cassette Source.Next: one claim replays one scope, so the
-// poll-loop drain cursor has no meaning here and an unmatched scope is an
-// error instead of an empty batch.
+// claim and returns it as a collected snapshot. One claim replays one scope,
+// so an unmatched scope returns an error instead of an empty batch.
 func ReplayClaimedScope(file File, scopeID string) (CollectedSnapshot, error) {
 	for _, scope := range file.Scopes {
 		if scope.ScopeID != scopeID {

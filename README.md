@@ -88,8 +88,10 @@ and commits; this binary never commits facts itself.
 
 ## Environment variables and flags
 
-The collector reads two environment variables itself. Everything else about
-a cluster target lives in the activation config; see
+The collector binary reads `KUBECONFIG` and `COLLECTOR_IMAGE_REF` directly;
+`client-go`, the AWS SDK, and `eshu-sdk/otel` read the remaining environment
+variables listed below. Everything else about a cluster target lives in the
+activation config; see
 [Deployment — Configuration](docs/deployment.md#configuration) and
 [config.example.yaml](config.example.yaml).
 
@@ -157,14 +159,17 @@ Crossplane grant in
 
 ## What is proven
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.6.0`,
-`github.com/eshu-hq/eshu-sdk/factschema v0.3.0`,
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.6.1-0.20261231032834-2202b6d45a55`,
+`github.com/eshu-hq/eshu-sdk/factschema v0.4.0`,
 `github.com/eshu-hq/eshu-sdk/otel v0.1.0`, and
 `github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0`. Proof carried by the
-test suite includes conformance checks for `kubernetes_live.*` facts
+test suite includes full conformance checks for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
-pack-schema conformance for all 27 emitted kinds, synthetic-fixture
-conformance for `k8s_rbac_role`, `k8s_rbac_binding`, and
+full conformance and pack-schema validation across all 27 emitted kinds
+including posture facts (`TestExtractedPosturePayloadsMatchPackSchemas`),
+end-to-end HTTP `client-go` conformance (`TestClientGoHTTPAdapterPassesConformance`),
+deterministic redacted producer-fixture verification (`TestProducerFixtureConformance`),
+synthetic-fixture conformance for `k8s_rbac_role`, `k8s_rbac_binding`, and
 `eks_pod_identity_association`, and conformance checks plus a
 redaction canary across the ten core Kubernetes object kinds, the three
 optional-CRD kinds (`external_secret`, `gateway_route`, and
@@ -175,7 +180,12 @@ container references secret-backed environment; it never carries a value.
 
 ## Development
 
-Run `make ci` to check a change the way CI does.
+Run `make ci` to check a change the way CI does, or run the producer-fixture
+conformance check directly:
+
+```bash
+go test -v -count=1 -run TestProducerFixtureConformance ./...
+```
 
 ## Contributing, security, and license
 

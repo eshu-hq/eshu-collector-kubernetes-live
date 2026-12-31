@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-// coreObjectsClient is a fake cluster carrying one object of every #39 family
-// plus a Pod, a Deployment, and an Ingress that reference Secrets.
+// coreObjectsClient is a fake cluster carrying one object of every core object
+// family plus a Pod, a Deployment, and an Ingress that reference Secrets.
 func coreObjectsClient() *fakeClient {
 	replicas := int32(2)
 	minReplicas := int32(1)
@@ -394,7 +394,7 @@ func TestFreshnessHintCoversCoreObjectKinds(t *testing.T) {
 }
 
 // TestSnapshotLogCountsScopedWarnings pins the operator signal for a degraded
-// #39 family: the completion log line reports the in-band warning count.
+// core object family: the completion log line reports the in-band warning count.
 func TestSnapshotLogCountsScopedWarnings(t *testing.T) {
 	t.Parallel()
 

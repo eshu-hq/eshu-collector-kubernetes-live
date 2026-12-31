@@ -24,7 +24,7 @@ const (
 )
 
 // KubernetesLiveFactKinds lists every kubernetes_live.* kind this collector
-// emits: the four in-tree kinds, then KubernetesObjectFactKinds.
+// emits: the four baseline kinds, then KubernetesObjectFactKinds.
 func KubernetesLiveFactKinds() []string {
 	return append([]string{
 		KubernetesPodTemplateFactKind,

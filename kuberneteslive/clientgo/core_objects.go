@@ -19,7 +19,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
-// Core object families added by #39. Each list is paginated with the
+// Core Kubernetes object families. Each list is paginated with the
 // adapter's page size and goes through paginateOptional, so a forbidden or
 // unserved family (403 or NotFound, for example autoscaling/v2 or policy/v1 on
 // an older cluster) degrades to a partial result instead of failing the
@@ -27,9 +27,9 @@ import (
 // inferred from references in the collector package.
 
 // paginateOptional is paginate plus NotFound -> partial with
-// kuberneteslive.WarningResourceUnavailable. It is used for the #39 core families
-// and the #40 optional CRD lists (optional.go), where a resource can vanish
-// between discovery and list; a NotFound on the in-tree families stays a
+// kuberneteslive.WarningResourceUnavailable. It is used for optional core
+// object families and optional CRD lists (optional.go), where a resource can
+// vanish between discovery and list; a NotFound on baseline families stays a
 // hard error.
 func (a *Adapter) paginateOptional(ctx context.Context, page func(metav1.ListOptions) (string, error)) (bool, string, error) {
 	partial, reason, err := a.paginate(ctx, page)

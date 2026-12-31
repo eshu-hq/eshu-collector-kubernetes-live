@@ -9,10 +9,8 @@ import (
 )
 
 // Provenance: fakeClient and the parity-full / parity-hostile fixture builders
-// are ported from source_test.go (fakeClient) and source_parity_8859_test.go
-// (parity8859LiveSource) at core commit 95dfc56ebb54. Only the assertions
-// below are new: they compare the extracted producer against the copied
-// fixture-pack oracle instead of the in-tree cassette reader.
+// Fixture source and fake client helpers comparing collector output against
+// the checked-in parity fixture-pack oracle.
 
 // fakeClient is a read-only in-memory Kubernetes client for tests. Each field
 // is the list result for one resource family; a nil Err returns the items.

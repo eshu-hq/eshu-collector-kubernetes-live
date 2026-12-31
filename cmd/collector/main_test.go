@@ -132,8 +132,7 @@ func TestRunClaimProvesConfigAcceptanceWithoutACluster(t *testing.T) {
 	}
 }
 
-// opsQaScopeID is the durable in-tree scope for cluster ops-qa, pinned by the
-// IaC activation contract test (script/test-ops-qa-kubernetes-live-activation.sh).
+// opsQaScopeID is the durable scope ID for cluster ops-qa.
 const opsQaScopeID = "kubernetes_live:c2b78f00b6cb961ca37f54d181fed51c2c2f0c70ef8ff4ef3cb975d7d871cc29"
 
 // opsQaClaim returns the exact ops-qa activation shape: a single target with

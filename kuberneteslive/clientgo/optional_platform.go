@@ -11,7 +11,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
-// Platform controller collection (eshu-hq/eshu-collector-kubernetes-live#48).
+// Platform controller collection.
 //
 // Argo CD AppProjects, Crossplane Configurations, ProviderConfigs and
 // Claims/XRs, Karpenter NodePools and EC2NodeClasses, and Grafana Operator

@@ -9,11 +9,10 @@ import (
 	"strings"
 )
 
-// This file is new in eshu-hq/eshu-collector-kubernetes-live#39: the neutral,
-// metadata-only views of the core object families the collector lists beyond
-// the in-tree port, and the builder pass that turns them into facts.
+// Neutral, metadata-only views of the core Kubernetes object families and the
+// builder pass that turns them into facts.
 
-// Resource scope labels for the #39 core object families. Like the labels in
+// Resource scope labels for core Kubernetes object families. Like the labels in
 // types.go they are a closed, low-cardinality enum for warning evidence.
 const (
 	// ResourceScopeNodes labels Node list work.
@@ -169,9 +168,9 @@ type PDBObject struct {
 	ExpectedPods       int32
 }
 
-// collectCoreObjects lists the #39 core object families and emits one fact per
-// object. A forbidden or unserved family degrades to a scoped warning and a
-// partial generation through markPartial, never a failed snapshot.
+// collectCoreObjects lists the core Kubernetes object families and emits one
+// fact per object. A forbidden or unserved family degrades to a scoped warning
+// and a partial generation through markPartial, never a failed snapshot.
 func (b *generationBuilder) collectCoreObjects(ctx context.Context, client Client) error {
 	fc := b.factContext()
 	steps := []func() error{

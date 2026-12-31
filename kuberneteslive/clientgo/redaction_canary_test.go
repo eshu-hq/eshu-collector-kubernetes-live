@@ -157,7 +157,7 @@ func canaryCluster() []runtime.Object {
 // TestRedactionCanaryNeverLeaks drives the real adapter over a fake cluster
 // seeded with the canary and proves it reaches no fact payload, no
 // serialized result, and no log line, while the result still validates
-// against the contract and carries every #39 and #40 object kind.
+// against the contract and carries every core and optional object kind.
 func TestRedactionCanaryNeverLeaks(t *testing.T) {
 	t.Parallel()
 
@@ -199,7 +199,7 @@ func TestRedactionCanaryNeverLeaks(t *testing.T) {
 	}
 	for _, kind := range kuberneteslive.KubernetesObjectFactKinds() {
 		if kinds[kind] == 0 {
-			t.Errorf("result carries no %s fact; the canary must cover every #39/#40 object kind (got %v)", kind, kinds)
+			t.Errorf("result carries no %s fact; the canary must cover every core and optional object kind (got %v)", kind, kinds)
 		}
 	}
 	assertCanaryRouteResolved(t, result.Facts)
@@ -234,8 +234,8 @@ func TestRedactionCanaryNeverLeaks(t *testing.T) {
 }
 
 // TestDegradedNewFamiliesStillValidateOnTheWire proves the rollout default:
-// an identity without list on the #39 families (Forbidden) or a cluster that
-// does not serve one (NotFound) yields a partial result whose warning facts,
+// an identity without list on optional core families (Forbidden) or a cluster
+// that does not serve one (NotFound) yields a partial result whose warning facts,
 // including the posture coverage warnings markPartial also emits with the new
 // resource scopes and the resource_unavailable reason, pass the contract
 // validator and every pinned pack payload schema.

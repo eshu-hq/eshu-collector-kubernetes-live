@@ -44,10 +44,10 @@ github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/emicklei/go-restful/v3 v3.13.0 h1:C4Bl2xDndpU6nJ4bc1jXd+uTmYPVUwkD6bFY/oTyCes=
 github.com/emicklei/go-restful/v3 v3.13.0/go.mod h1:6n3XBCmQQb25CM2LCACGz8ukIrRry+4bhvbpWn3mrbc=
-github.com/eshu-hq/eshu-sdk/collector v0.6.0 h1:uxjHkDTFZrvGgcxhrumPE6xzvWpPuPcO/h89bg7xTjw=
-github.com/eshu-hq/eshu-sdk/collector v0.6.0/go.mod h1:Qk5C32THibALhE9cPtQrQ48S0DAxtStJobU2ApqI2MI=
-github.com/eshu-hq/eshu-sdk/factschema v0.3.0 h1:XTSkVqlV4CL/uiPW5Xe7eiPv2S182mi0pxRBT3dCaPY=
-github.com/eshu-hq/eshu-sdk/factschema v0.3.0/go.mod h1:4c9IutOBr9AEZWeBx8AJejafz80Cq2vTf2KfIJ7pr/Y=
+github.com/eshu-hq/eshu-sdk/collector v0.6.1-0.20261231032834-2202b6d45a55 h1:EtoVKB5Ac9ikIGM/PtNJAPglNYHmgnKjm9enrJENDUc=
+github.com/eshu-hq/eshu-sdk/collector v0.6.1-0.20261231032834-2202b6d45a55/go.mod h1:Qk5C32THibALhE9cPtQrQ48S0DAxtStJobU2ApqI2MI=
+github.com/eshu-hq/eshu-sdk/factschema v0.4.0 h1:jCDYZlXPYv5eSgh/9gQyVYlLaq1OnXQRGxVYlsFi3fY=
+github.com/eshu-hq/eshu-sdk/factschema v0.4.0/go.mod h1:4c9IutOBr9AEZWeBx8AJejafz80Cq2vTf2KfIJ7pr/Y=
 github.com/eshu-hq/eshu-sdk/otel v0.1.0 h1:gXqS0S4Pn7/PEAQtzCiXGZP/wKY5M7L5wPENO2tRZ1E=
 github.com/eshu-hq/eshu-sdk/otel v0.1.0/go.mod h1:H5peLjXe09AINeknQTGITr/vezdHdG7BxjapuLeUBvk=
 github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0 h1:3kwnyFx3dg+vYZDtmLZW0Na/K4NhSK2KgVCyT8XcsA8=
