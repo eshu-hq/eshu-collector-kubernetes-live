@@ -113,10 +113,13 @@ never falls back to either.
 
 ## Required permissions (read-only RBAC)
 
-The collector only issues `list` calls on cluster resources (plus `get` on
-`/api`, `/api/*`, `/apis`, and `/apis/*` for API discovery). It never calls
-`get` on objects, `watch`, or any write verb, and it never calls the Secrets
-API. Apply [deploy/rbac-readonly.yaml](deploy/rbac-readonly.yaml) for a
+By default, the collector only issues `list` calls on cluster resources (plus
+`get` on `/api`, `/api/*`, `/apis`, and `/apis/*` for API discovery), with one
+opt-in exception: when `platform_resources.crossplane_managed_resources` is
+explicitly allowlisted, it issues bounded named `get` calls for
+Composite-referenced Crossplane managed resources. It never calls `get` on any
+other objects, never calls `watch` or any write verb, and never calls the
+Secrets API. Apply [deploy/rbac-readonly.yaml](deploy/rbac-readonly.yaml) for a
 ready-made read-only `ClusterRole`, `ClusterRoleBinding`, and
 `ServiceAccount`. For Amazon EKS targets, the collector's AWS identity also
 needs `eks:DescribeCluster` on the target cluster (plus `sts:AssumeRole`
@@ -177,5 +180,6 @@ Run `make ci` to check a change the way CI does.
 ## Contributing, security, and license
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a change.
-There's no `SECURITY.md` in this repo.
+Security reporting follows the organization policy in
+[SECURITY.md](https://github.com/eshu-hq/.github/blob/main/SECURITY.md).
 Licensed under MIT; see [LICENSE](LICENSE).
