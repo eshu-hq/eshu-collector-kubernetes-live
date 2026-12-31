@@ -1,0 +1,27 @@
+{
+  "schema_version": "eshu.collector.producer_fixture_pin.v1",
+  "fixture_path": "testdata/contract-fixture.json",
+  "sha256": "f073f1d1ddd5e29f234546d76aa7d94d3d7351297aacdd28003eb067cbc4cf75",
+  "fact_count": 24,
+  "fact_kinds": [
+    "k8s_rbac_binding",
+    "k8s_rbac_role",
+    "kubernetes_live.config_map_metadata",
+    "kubernetes_live.gateway_route",
+    "kubernetes_live.gitops_application",
+    "kubernetes_live.hpa",
+    "kubernetes_live.ingress",
+    "kubernetes_live.namespace",
+    "kubernetes_live.network_policy",
+    "kubernetes_live.node",
+    "kubernetes_live.pdb",
+    "kubernetes_live.persistent_volume",
+    "kubernetes_live.persistent_volume_claim",
+    "kubernetes_live.platform_resource",
+    "kubernetes_live.pod_template",
+    "kubernetes_live.relationship",
+    "kubernetes_live.service",
+    "kubernetes_live.warning",
+    "secrets_iam_coverage_warning"
+  ]
+}

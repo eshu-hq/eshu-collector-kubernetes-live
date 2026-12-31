@@ -65,6 +65,7 @@ func TestReadmeProofClaimsCoverPodTemplateFullHarness(t *testing.T) {
 		"TestExtractedPayloadsPassConformance",
 		"TestExtractedPosturePayloadsMatchPackSchemas",
 		"TestClientGoHTTPAdapterPassesConformance",
+		"TestProducerFixtureConformance",
 		"k8s_rbac_role",
 		"k8s_rbac_binding",
 		"eks_pod_identity_association",

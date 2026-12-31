@@ -159,8 +159,8 @@ Crossplane grant in
 
 ## What is proven
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.6.0`,
-`github.com/eshu-hq/eshu-sdk/factschema v0.3.0`,
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.6.1-0.20261231031356-9fb3a9305f32`,
+`github.com/eshu-hq/eshu-sdk/factschema v0.4.0`,
 `github.com/eshu-hq/eshu-sdk/otel v0.1.0`, and
 `github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0`. Proof carried by the
 test suite includes full conformance checks for `kubernetes_live.*` facts
@@ -168,6 +168,7 @@ including `pod_template` (`TestExtractedPayloadsPassConformance`),
 full conformance and pack-schema validation across all 27 emitted kinds
 including posture facts (`TestExtractedPosturePayloadsMatchPackSchemas`),
 end-to-end HTTP `client-go` conformance (`TestClientGoHTTPAdapterPassesConformance`),
+deterministic redacted producer-fixture verification (`TestProducerFixtureConformance`),
 synthetic-fixture conformance for `k8s_rbac_role`, `k8s_rbac_binding`, and
 `eks_pod_identity_association`, and conformance checks plus a
 redaction canary across the ten core Kubernetes object kinds, the three
@@ -179,7 +180,12 @@ container references secret-backed environment; it never carries a value.
 
 ## Development
 
-Run `make ci` to check a change the way CI does.
+Run `make ci` to check a change the way CI does, or run the producer-fixture
+conformance check directly:
+
+```bash
+go test -v -count=1 -run TestProducerFixtureConformance ./...
+```
 
 ## Contributing, security, and license
 

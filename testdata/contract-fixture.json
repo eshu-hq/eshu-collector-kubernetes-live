@@ -1,0 +1,907 @@
+{
+  "claim": {
+    "attempt": 1,
+    "collector_kind": "kubernetes_live",
+    "component_id": "dev.eshu.collector.kubernetes-live",
+    "config_handle": "config:http-conformance",
+    "deadline": "2026-10-01T13:00:00Z",
+    "fencing_token": "1",
+    "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+    "instance_id": "k8s-http-conformance",
+    "scope": {
+      "id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+      "kind": "cluster"
+    },
+    "source_run_id": "run-http-1",
+    "source_system": "kubernetes_live",
+    "work_item_id": "work-http-1"
+  },
+  "facts": [
+    {
+      "kind": "k8s_rbac_binding",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "binding_kind": "RoleBinding",
+        "binding_name_fingerprint": "sha256:7148da667a2e69e688f9362510cdde12ed3ff731a4fe40c698dae0e1bb7e61e8",
+        "binding_scope": "namespace",
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "namespace_fingerprint": "sha256:90cb5661f4499ae74d935f608b0766fe2327ec12199b3f6b7f7ab3909a017d87",
+        "provider": "kubernetes",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "resource_version_fingerprint": "",
+        "role_ref_api_group": "rbac.authorization.k8s.io",
+        "role_ref_join_key": "sha256:9cf87752c212290b9cb5a16bd35e6f4d7d386ad8c8dc5234b3149ef696a254e9",
+        "role_ref_kind": "Role",
+        "role_ref_name_fingerprint": "sha256:9dd14c9951ec61fc6937db582ce1623c63abdd058a0c964628d5d3e2273616b8",
+        "subject_count": 1,
+        "subjects": [
+          {
+            "api_group": "",
+            "kind": "ServiceAccount",
+            "name_fingerprint": "sha256:6641d028463ef67fdc3a883742920435d610216b221ee888a9e06c9849cd059d",
+            "namespace_fingerprint": "sha256:90cb5661f4499ae74d935f608b0766fe2327ec12199b3f6b7f7ab3909a017d87",
+            "service_account_join_key": "sha256:69570a375a4f7b3fb2e5604108b18862d08bc4cd7f42656079f7881e8057ec53"
+          }
+        ],
+        "uid_fingerprint": "sha256:6b53b84cbd9d0ef5c76a45e761d4cc67562e89242589310c6315577bd654bb2f"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "f8459b7123931b86e4431c244992a646d17b302722cbf3b06b92878011190687",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "f8459b7123931b86e4431c244992a646d17b302722cbf3b06b92878011190687",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "f8459b7123931b86e4431c244992a646d17b302722cbf3b06b92878011190687"
+    },
+    {
+      "kind": "k8s_rbac_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "namespace_fingerprint": "sha256:90cb5661f4499ae74d935f608b0766fe2327ec12199b3f6b7f7ab3909a017d87",
+        "provider": "kubernetes",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "resource_version_fingerprint": "",
+        "role_join_key": "sha256:9cf87752c212290b9cb5a16bd35e6f4d7d386ad8c8dc5234b3149ef696a254e9",
+        "role_kind": "Role",
+        "role_name_fingerprint": "sha256:fdddf03b419560365132fce409be9457d03bd07f77932d20fd0066a7b7ecebb8",
+        "role_scope": "namespace",
+        "rule_count": 1,
+        "rules": [
+          {
+            "api_groups": [],
+            "non_resource_url_count": 0,
+            "non_resource_urls_present": false,
+            "resource_name_count": 0,
+            "resource_names_present": false,
+            "resources": [
+              "configmaps"
+            ],
+            "verbs": [
+              "get",
+              "list"
+            ]
+          }
+        ],
+        "uid_fingerprint": "sha256:6663da7176de180a1903abcb49b6753803fa87930e515b0b228eab1f7526f3bb"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "529476bbba5483f0ea460f8e69490c0a1431f86b802d1978e137e145a33c0bf2",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "529476bbba5483f0ea460f8e69490c0a1431f86b802d1978e137e145a33c0bf2",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "529476bbba5483f0ea460f8e69490c0a1431f86b802d1978e137e145a33c0bf2"
+    },
+    {
+      "kind": "kubernetes_live.config_map_metadata",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "fe2b8b439c7b4fda64faf9c3c00880f0142aa5f5456e86e1e742929b16a18704"
+        ],
+        "data_keys": [
+          "FEATURE_FLAG"
+        ],
+        "group_version_resource": "core/v1/configmaps",
+        "name": "checkout-cfg",
+        "namespace": "payments",
+        "object_id": "fe2b8b439c7b4fda64faf9c3c00880f0142aa5f5456e86e1e742929b16a18704",
+        "uid": "uid-cm-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "fe2b8b439c7b4fda64faf9c3c00880f0142aa5f5456e86e1e742929b16a18704",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "fe2b8b439c7b4fda64faf9c3c00880f0142aa5f5456e86e1e742929b16a18704",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "fe2b8b439c7b4fda64faf9c3c00880f0142aa5f5456e86e1e742929b16a18704"
+    },
+    {
+      "kind": "kubernetes_live.gateway_route",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "backend_refs": [
+          {
+            "kind": "Service",
+            "name": "checkout-svc",
+            "namespace": "payments",
+            "port": 80
+          }
+        ],
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "f059d4256fd65db40350c5ac960c0f14b01d6825db0251360400605509219007",
+          "checkout.example.test"
+        ],
+        "gateway_class_name": "envoy",
+        "group_version_resource": "gateway.networking.k8s.io/v1/httproutes",
+        "hostnames": [
+          "checkout.example.test"
+        ],
+        "name": "checkout-route",
+        "namespace": "payments",
+        "object_id": "f059d4256fd65db40350c5ac960c0f14b01d6825db0251360400605509219007",
+        "parent_refs": [
+          {
+            "group": "gateway.networking.k8s.io",
+            "kind": "Gateway",
+            "name": "edge-gw",
+            "namespace": "payments"
+          }
+        ],
+        "route_kind": "HTTPRoute",
+        "uid": "uid-hr-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "f059d4256fd65db40350c5ac960c0f14b01d6825db0251360400605509219007",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "f059d4256fd65db40350c5ac960c0f14b01d6825db0251360400605509219007",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "f059d4256fd65db40350c5ac960c0f14b01d6825db0251360400605509219007"
+    },
+    {
+      "kind": "kubernetes_live.gitops_application",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "controller_kind": "argocd",
+        "correlation_anchors": [
+          "eeadefb2fc96ef0f1206ea6da627ac75cc17b36669ccb2da9d007b06a48ad0c2"
+        ],
+        "destination_cluster_id": "http-conformance",
+        "destination_name": "in-cluster",
+        "destination_namespace": "payments",
+        "destination_server": "https://kubernetes.example.test",
+        "group_version_resource": "argoproj.io/v1alpha1/applications",
+        "name": "checkout-app",
+        "namespace": "argocd",
+        "object_id": "eeadefb2fc96ef0f1206ea6da627ac75cc17b36669ccb2da9d007b06a48ad0c2",
+        "path": "deploy",
+        "project": "payments-proj",
+        "repo_url": "https://git.example.test/example-org/checkout.git",
+        "source_repo_urls": [
+          "https://git.example.test/example-org/checkout.git"
+        ],
+        "sync_status": "Synced",
+        "synced_revision": "1111111111111111111111111111111111111111",
+        "target_revision": "main",
+        "uid": "uid-app-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "eeadefb2fc96ef0f1206ea6da627ac75cc17b36669ccb2da9d007b06a48ad0c2",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "eeadefb2fc96ef0f1206ea6da627ac75cc17b36669ccb2da9d007b06a48ad0c2",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "eeadefb2fc96ef0f1206ea6da627ac75cc17b36669ccb2da9d007b06a48ad0c2"
+    },
+    {
+      "kind": "kubernetes_live.hpa",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "943a3bf902616c4baf3e5ae929a8f00376e80f6f9582dd3f7b76f0cacea0ddd3"
+        ],
+        "current_replicas": 2,
+        "desired_replicas": 2,
+        "group_version_resource": "autoscaling/v2/horizontalpodautoscalers",
+        "max_replicas": 6,
+        "min_replicas": 2,
+        "name": "checkout-hpa",
+        "namespace": "payments",
+        "object_id": "943a3bf902616c4baf3e5ae929a8f00376e80f6f9582dd3f7b76f0cacea0ddd3",
+        "scale_target_api_version": "apps/v1",
+        "scale_target_kind": "Deployment",
+        "scale_target_name": "checkout",
+        "uid": "uid-hpa-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "943a3bf902616c4baf3e5ae929a8f00376e80f6f9582dd3f7b76f0cacea0ddd3",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "943a3bf902616c4baf3e5ae929a8f00376e80f6f9582dd3f7b76f0cacea0ddd3",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "943a3bf902616c4baf3e5ae929a8f00376e80f6f9582dd3f7b76f0cacea0ddd3"
+    },
+    {
+      "kind": "kubernetes_live.ingress",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346",
+          "checkout.example.test"
+        ],
+        "group_version_resource": "networking.k8s.io/v1/ingresses",
+        "hostnames": [
+          "checkout.example.test"
+        ],
+        "name": "checkout-ing",
+        "namespace": "payments",
+        "object_id": "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346",
+        "paths": [
+          {
+            "backend_port": "80",
+            "backend_service": "checkout-svc",
+            "host": "checkout.example.test",
+            "path": "/",
+            "path_type": "Prefix"
+          }
+        ],
+        "uid": "uid-ing-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346"
+    },
+    {
+      "kind": "kubernetes_live.namespace",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "299f86558adf70821a0739ce66e76a6a1a3ac6f9389442c77173b9b21ace06fe"
+        ],
+        "labels": {
+          "env": "prod"
+        },
+        "namespace": "payments",
+        "object_id": "299f86558adf70821a0739ce66e76a6a1a3ac6f9389442c77173b9b21ace06fe"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "299f86558adf70821a0739ce66e76a6a1a3ac6f9389442c77173b9b21ace06fe",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "299f86558adf70821a0739ce66e76a6a1a3ac6f9389442c77173b9b21ace06fe",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "299f86558adf70821a0739ce66e76a6a1a3ac6f9389442c77173b9b21ace06fe"
+    },
+    {
+      "kind": "kubernetes_live.network_policy",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "40517ccdbb49e9b48a1111b7fb7a6e70058a50db3fb9b0236bb5486bbeea2566"
+        ],
+        "egress_rule_count": 0,
+        "group_version_resource": "networking.k8s.io/v1/networkpolicies",
+        "ingress_rule_count": 0,
+        "name": "checkout-netpol",
+        "namespace": "payments",
+        "object_id": "40517ccdbb49e9b48a1111b7fb7a6e70058a50db3fb9b0236bb5486bbeea2566",
+        "pod_selector": {
+          "app": "checkout"
+        },
+        "policy_types": [
+          "Ingress"
+        ],
+        "uid": "uid-np-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "40517ccdbb49e9b48a1111b7fb7a6e70058a50db3fb9b0236bb5486bbeea2566",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "40517ccdbb49e9b48a1111b7fb7a6e70058a50db3fb9b0236bb5486bbeea2566",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "40517ccdbb49e9b48a1111b7fb7a6e70058a50db3fb9b0236bb5486bbeea2566"
+    },
+    {
+      "kind": "kubernetes_live.node",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "4e4c91ef11be654a02bf28a939999d7e5035090846c0faf7e95f5d007a1a98c6",
+          "aws:///us-east-1a/i-0123456789abcdef0"
+        ],
+        "group_version_resource": "core/v1/nodes",
+        "kubelet_version": "v1.31.0",
+        "labels": {
+          "topology.kubernetes.io/zone": "us-east-1a"
+        },
+        "name": "node-a",
+        "object_id": "4e4c91ef11be654a02bf28a939999d7e5035090846c0faf7e95f5d007a1a98c6",
+        "provider_id": "aws:///us-east-1a/i-0123456789abcdef0",
+        "uid": "uid-node-a",
+        "unschedulable": false,
+        "zone": "us-east-1a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "4e4c91ef11be654a02bf28a939999d7e5035090846c0faf7e95f5d007a1a98c6",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "4e4c91ef11be654a02bf28a939999d7e5035090846c0faf7e95f5d007a1a98c6",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "4e4c91ef11be654a02bf28a939999d7e5035090846c0faf7e95f5d007a1a98c6"
+    },
+    {
+      "kind": "kubernetes_live.pdb",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "a3e31715bab6384c09ff459889a2d8619bf3188e616281264ca3eb305f6c5008"
+        ],
+        "current_healthy": 0,
+        "desired_healthy": 0,
+        "disruptions_allowed": 0,
+        "expected_pods": 0,
+        "group_version_resource": "policy/v1/poddisruptionbudgets",
+        "min_available": "1",
+        "name": "checkout-pdb",
+        "namespace": "payments",
+        "object_id": "a3e31715bab6384c09ff459889a2d8619bf3188e616281264ca3eb305f6c5008",
+        "selector": {
+          "app": "checkout"
+        },
+        "uid": "uid-pdb-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "a3e31715bab6384c09ff459889a2d8619bf3188e616281264ca3eb305f6c5008",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "a3e31715bab6384c09ff459889a2d8619bf3188e616281264ca3eb305f6c5008",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "a3e31715bab6384c09ff459889a2d8619bf3188e616281264ca3eb305f6c5008"
+    },
+    {
+      "kind": "kubernetes_live.persistent_volume",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "access_modes": [
+          "ReadWriteOnce"
+        ],
+        "capacity_storage": "10Gi",
+        "claim_name": "checkout-data",
+        "claim_namespace": "payments",
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "9b874b4cee48a4b7f3c843507f62ac05916e3268ae9aaf80c3a6143f1a66f175",
+          "vol-0123456789abcdef0"
+        ],
+        "csi_driver": "ebs.csi.aws.com",
+        "csi_volume_handle": "vol-0123456789abcdef0",
+        "group_version_resource": "core/v1/persistentvolumes",
+        "name": "pv-checkout-1",
+        "object_id": "9b874b4cee48a4b7f3c843507f62ac05916e3268ae9aaf80c3a6143f1a66f175",
+        "phase": "Bound",
+        "reclaim_policy": "Retain",
+        "storage_class": "gp3",
+        "uid": "uid-pv-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "9b874b4cee48a4b7f3c843507f62ac05916e3268ae9aaf80c3a6143f1a66f175",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "9b874b4cee48a4b7f3c843507f62ac05916e3268ae9aaf80c3a6143f1a66f175",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "9b874b4cee48a4b7f3c843507f62ac05916e3268ae9aaf80c3a6143f1a66f175"
+    },
+    {
+      "kind": "kubernetes_live.persistent_volume_claim",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "access_modes": [
+          "ReadWriteOnce"
+        ],
+        "capacity_storage": "10Gi",
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "4b0655f5a45266bc699692983e0a302f7430b233cec7bccab786930db8c20d36",
+          "pv-checkout-1"
+        ],
+        "group_version_resource": "core/v1/persistentvolumeclaims",
+        "name": "checkout-data",
+        "namespace": "payments",
+        "object_id": "4b0655f5a45266bc699692983e0a302f7430b233cec7bccab786930db8c20d36",
+        "phase": "Bound",
+        "requested_storage": "10Gi",
+        "storage_class": "gp3",
+        "uid": "uid-pvc-1",
+        "volume_name": "pv-checkout-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "4b0655f5a45266bc699692983e0a302f7430b233cec7bccab786930db8c20d36",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "4b0655f5a45266bc699692983e0a302f7430b233cec7bccab786930db8c20d36",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "4b0655f5a45266bc699692983e0a302f7430b233cec7bccab786930db8c20d36"
+    },
+    {
+      "kind": "kubernetes_live.platform_resource",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "argocd": {
+          "destination_count": 1,
+          "source_repos": [
+            "https://git.example.test/example-org/checkout.git"
+          ]
+        },
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "5258096674f05fdaa28e3b93d16082ea7a67761aac11a964abf6a9ff957f2403"
+        ],
+        "family": "argocd",
+        "group_version_resource": "argoproj.io/v1alpha1/appprojects",
+        "kind": "AppProject",
+        "name": "payments-proj",
+        "namespace": "argocd",
+        "object_id": "5258096674f05fdaa28e3b93d16082ea7a67761aac11a964abf6a9ff957f2403",
+        "uid": "uid-proj-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "5258096674f05fdaa28e3b93d16082ea7a67761aac11a964abf6a9ff957f2403",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "5258096674f05fdaa28e3b93d16082ea7a67761aac11a964abf6a9ff957f2403",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "5258096674f05fdaa28e3b93d16082ea7a67761aac11a964abf6a9ff957f2403"
+    },
+    {
+      "kind": "kubernetes_live.pod_template",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "available_replicas": 0,
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "containers": [
+          {
+            "env_from_secret": false,
+            "image": "ghcr.io/acme/checkout:1.0.0",
+            "init": false,
+            "name": "app",
+            "ports": []
+          }
+        ],
+        "correlation_anchors": [
+          "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8",
+          "ghcr.io/acme/checkout:1.0.0"
+        ],
+        "desired_replicas": 2,
+        "group_version_resource": "apps/v1/replicasets",
+        "image_refs": [
+          "ghcr.io/acme/checkout:1.0.0"
+        ],
+        "name": "checkout-rs",
+        "namespace": "payments",
+        "object_id": "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8",
+        "ready_replicas": 0,
+        "selector": {
+          "app": "checkout"
+        },
+        "service_account": "",
+        "uid": "uid-rs-1"
+      },
+      "schema_version": "1.4.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8"
+    },
+    {
+      "kind": "kubernetes_live.pod_template",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "containers": [
+          {
+            "env_from_secret": false,
+            "image": "ghcr.io/acme/checkout:1.0.0",
+            "init": false,
+            "name": "app",
+            "ports": [
+              8080
+            ],
+            "resolved_image_digest": "ghcr.io/acme/checkout@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "restart_count": 0
+          }
+        ],
+        "correlation_anchors": [
+          "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a",
+          "ghcr.io/acme/checkout:1.0.0"
+        ],
+        "group_version_resource": "core/v1/pods",
+        "image_refs": [
+          "ghcr.io/acme/checkout:1.0.0"
+        ],
+        "labels": {
+          "app": "checkout"
+        },
+        "name": "checkout-abc",
+        "namespace": "payments",
+        "node_name": "node-a",
+        "object_id": "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a",
+        "pod_phase": "Running",
+        "restart_count": 0,
+        "service_account": "",
+        "uid": "uid-pod-1"
+      },
+      "schema_version": "1.4.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a"
+    },
+    {
+      "kind": "kubernetes_live.pod_template",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "available_replicas": 2,
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "containers": [
+          {
+            "env_from_secret": false,
+            "image": "ghcr.io/acme/checkout:1.0.0",
+            "init": false,
+            "name": "app",
+            "ports": []
+          }
+        ],
+        "correlation_anchors": [
+          "dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc",
+          "ghcr.io/acme/checkout:1.0.0"
+        ],
+        "desired_replicas": 2,
+        "group_version_resource": "apps/v1/deployments",
+        "image_refs": [
+          "ghcr.io/acme/checkout:1.0.0"
+        ],
+        "labels": {
+          "app": "checkout"
+        },
+        "name": "checkout",
+        "namespace": "payments",
+        "object_id": "dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc",
+        "ready_replicas": 2,
+        "selector": {
+          "app": "checkout"
+        },
+        "service_account": "",
+        "uid": "uid-dep-1"
+      },
+      "schema_version": "1.4.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc"
+    },
+    {
+      "kind": "kubernetes_live.relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a",
+          "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8"
+        ],
+        "from_group_version_resource": "core/v1/pods",
+        "from_object_id": "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a",
+        "relationship_type": "owner_reference",
+        "to_group_version_resource": "apps/v1/replicasets",
+        "to_object_id": "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "18467832cb834f8874425434312f425a3ef32947a01f6d1979ec08b3c9aef490",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a->7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "18467832cb834f8874425434312f425a3ef32947a01f6d1979ec08b3c9aef490"
+    },
+    {
+      "kind": "kubernetes_live.relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346",
+          "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259"
+        ],
+        "from_group_version_resource": "networking.k8s.io/v1/ingresses",
+        "from_object_id": "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346",
+        "relationship_type": "ingress_to_service",
+        "to_group_version_resource": "core/v1/services",
+        "to_object_id": "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "349fa284072859e3f3c0fcf55e36bea169a49c0754988392192ed1c6bc2f9e31",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "88cf70d8b0c1a49ec8e43686d45284c2d369d294418665459dab941ab58a4346->69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "349fa284072859e3f3c0fcf55e36bea169a49c0754988392192ed1c6bc2f9e31"
+    },
+    {
+      "kind": "kubernetes_live.relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8",
+          "dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc"
+        ],
+        "from_group_version_resource": "apps/v1/replicasets",
+        "from_object_id": "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8",
+        "relationship_type": "owner_reference",
+        "to_group_version_resource": "apps/v1/deployments",
+        "to_object_id": "dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "cd0d489a7cb99316b00938043d6cb11dc5f078a8c9c6df7b3d9b3cec7f9961a2",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "7ef929c6243038cbd50daaf2ab7ad8be2f9c6b64c2107416d784ffdc8a3616c8->dda7d27bce06d89d8b527c216e51c6a6aed52e7212d9ef2d985fcbc2c3cf4bcc",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "cd0d489a7cb99316b00938043d6cb11dc5f078a8c9c6df7b3d9b3cec7f9961a2"
+    },
+    {
+      "kind": "kubernetes_live.relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259",
+          "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a"
+        ],
+        "from_group_version_resource": "core/v1/services",
+        "from_object_id": "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259",
+        "relationship_type": "selector_match",
+        "to_group_version_resource": "core/v1/pods",
+        "to_object_id": "c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "d809e825dddf3a27907ed9890066af09901cf79b0485bdb3778c859edd18d363",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259->c77972cd9ac85130530c94f950419673e5e13e05cbb17d0b77ac5d4d27038d1a",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "d809e825dddf3a27907ed9890066af09901cf79b0485bdb3778c859edd18d363"
+    },
+    {
+      "kind": "kubernetes_live.service",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259"
+        ],
+        "group_version_resource": "core/v1/services",
+        "name": "checkout-svc",
+        "namespace": "payments",
+        "object_id": "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259",
+        "ports": [
+          {
+            "name": "http",
+            "port": 80,
+            "protocol": "TCP",
+            "target_port": "8080"
+          }
+        ],
+        "selector": {
+          "app": "checkout"
+        },
+        "type": "ClusterIP",
+        "uid": "uid-svc-1"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "69e2df25d376e59a6a32cae6300058eb9800de226455903e0c05a4b482e01259"
+    },
+    {
+      "kind": "kubernetes_live.warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "correlation_anchors": [
+          "http-conformance"
+        ],
+        "message": "",
+        "reason": "forbidden_resource",
+        "resource_scope": "clusterrolebindings"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "9235bd357616a274909edb95a6f3c955f74eff3098abbb660922dd3be0af8a35",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "forbidden_resource:clusterrolebindings",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "9235bd357616a274909edb95a6f3c955f74eff3098abbb660922dd3be0af8a35"
+    },
+    {
+      "kind": "secrets_iam_coverage_warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "attributes": null,
+        "cluster_id": "http-conformance",
+        "collector_instance_id": "k8s-http-conformance",
+        "error_class": "forbidden_resource",
+        "message": "",
+        "provider": "kubernetes",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "resource_scope": "clusterrolebindings",
+        "source_state": "permission_hidden",
+        "warning_kind": "forbidden_resource"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "1093371d13c172e0ee075ad0eb6a632b88b31278cf36e9360afcd235afd6803c",
+        "generation_id": "canonical-generation-2ee5f0b8ff68ba57",
+        "record_id": "1093371d13c172e0ee075ad0eb6a632b88b31278cf36e9360afcd235afd6803c",
+        "scope_id": "kubernetes_live:7ae17dcd97d7e28db2d994bee441abd18819097185aa0db92139973043d75947",
+        "source_system": "kubernetes_live",
+        "uri": "https://kubernetes-live.example.test"
+      },
+      "stable_key": "1093371d13c172e0ee075ad0eb6a632b88b31278cf36e9360afcd235afd6803c"
+    }
+  ],
+  "generation": {
+    "freshness_hint": "partial:5407ee2b46c17fba2b4e8d4a0769b78b7fe667e9c06898345159257c2c9891d6",
+    "id": "canonical-generation-2ee5f0b8ff68ba57",
+    "observed_at": "2000-01-01T00:00:00Z"
+  },
+  "protocol_version": "collector-sdk/v1alpha1",
+  "state": "partial",
+  "statuses": [
+    {
+      "class": "warning",
+      "fact_count": 24,
+      "partial": true,
+      "warning_count": 2
+    }
+  ]
+}
