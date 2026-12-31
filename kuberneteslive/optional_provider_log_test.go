@@ -11,10 +11,10 @@ import (
 	"testing"
 )
 
-// TestProviderResolutionsAreLogged pins the operator signal for
-// eshu-hq/eshu-collector-kubernetes-live#45: one structured line carries the
-// ExternalSecret provider resolution counts, and none is written when no
-// ExternalSecret needed resolution.
+// TestProviderResolutionsAreLogged pins the operator signal for ExternalSecret
+// provider resolution: one structured line carries the ExternalSecret provider
+// resolution counts, and none is written when no ExternalSecret needed
+// resolution.
 func TestProviderResolutionsAreLogged(t *testing.T) {
 	t.Parallel()
 

@@ -9,7 +9,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
-// Pod-spec enrichment for kubernetes_live.pod_template schema 1.4.0 (#39).
+// Pod-spec enrichment for kubernetes_live.pod_template schema 1.4.0.
 // Every helper reads NAMES, declared quantities, and posture flags only: no
 // env value, no Secret or ConfigMap content, and no condition message.
 

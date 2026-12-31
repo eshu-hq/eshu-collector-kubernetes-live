@@ -28,18 +28,14 @@ import (
 //   - collector.CollectedGeneration -> local CollectedSnapshot (ScopeInfo +
 //     GenerationInfo + Envelopes); the SDK wire form is built by
 //     ToSDKResult in sdkresult.go.
-//   - scope.IngestionScope / scope.ScopeGeneration -> local ScopeInfo /
-//     GenerationInfo with identical literal values ("cluster", "pending",
+//   - ScopeInfo / GenerationInfo carry literal values ("cluster", "pending",
 //     "snapshot") and a content-digest freshness hint
-//     ("complete:<sha256>" / "partial:<sha256>"). The in-tree
-//     ValidateForScope consistency check is dropped: the values are built
-//     from the same scope/generation IDs by construction, so it holds
-//     vacuously; the proof asserts the shared IDs per fact.
-//   - telemetry.Instruments record hooks -> dropped (host-side metrics with
-//     no emission effect). OTel spans keep the in-tree span names
-//     ("kubernetes_live.snapshot", "kubernetes_live.api_call") with strictly
-//     closed-set attributes and bounded error classes (never cluster IDs or
-//     raw error messages).
+//     ("complete:<sha256>" / "partial:<sha256>"). The values are built from
+//     the same scope/generation IDs by construction, and tests assert the
+//     shared IDs per fact.
+//   - OTel spans use stable span names ("kubernetes_live.snapshot",
+//     "kubernetes_live.api_call") with strictly closed-set attributes and
+//     bounded error classes (never cluster IDs or raw error messages).
 //   - pkg/log attrs -> plain slog string attrs with the same keys
 //     ("scope_id", "generation_id", "cluster_id") and phase ("discovery").
 //
@@ -81,8 +77,7 @@ func (c Config) validated() (Config, error) {
 }
 
 // ScopeInfo is the collector-owned view of the ingestion scope for one
-// cluster snapshot. Values mirror the in-tree scope.IngestionScope the host
-// used to build.
+// cluster snapshot.
 type ScopeInfo struct {
 	ScopeID       string
 	SourceSystem  string
@@ -204,7 +199,7 @@ func (s *Source) collectCluster(ctx context.Context, config Config, target Clust
 			slog.String("freshness_hint", generationValue.FreshnessHint),
 			slog.Int("fact_count", len(envelopes)),
 			// warning_count includes the scoped forbidden_resource and
-			// resource_unavailable warnings of the #39 families, so a newly
+			// resource_unavailable warnings of optional core families, so a newly
 			// unlisted family is visible without decoding facts.
 			slog.Int("warning_count", countWarnings(envelopes)),
 			slog.Float64("duration_seconds", time.Since(start).Seconds()),

@@ -14,7 +14,7 @@ import (
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 )
 
-// Fact kinds and schema versions added by eshu-hq/eshu-collector-kubernetes-live#39.
+// Core and optional Kubernetes object fact kinds and schema versions.
 // Each value is the published factschema wire kind.
 const (
 	KubernetesServiceFactKind               = sdkfactschema.FactKindKubernetesLiveService
@@ -28,8 +28,8 @@ const (
 	KubernetesHPAFactKind                   = sdkfactschema.FactKindKubernetesLiveHPA
 	KubernetesPDBFactKind                   = sdkfactschema.FactKindKubernetesLivePDB
 
-	// KubernetesObjectSchemaVersion is the schema version of every #39 object
-	// fact kind.
+	// KubernetesObjectSchemaVersion is the schema version of Kubernetes object
+	// fact kinds.
 	KubernetesObjectSchemaVersion = "1.0.0"
 )
 

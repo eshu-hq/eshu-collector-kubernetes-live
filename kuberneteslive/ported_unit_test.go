@@ -10,17 +10,10 @@ import (
 	"time"
 )
 
-// Provenance: expectations ported VERBATIM from the in-tree unit tests at
-// core commit 95dfc56ebb54 — TestSourceHappyPathEmitsTypedFacts,
-// TestSourceEmitsSecretsIAMKubernetesRBACFacts,
-// TestSourceEmitsGCPWorkloadIdentityBindingOnlyWithConfiguredPool,
-// TestSourceRBACForbiddenListEmitsCoverageWarning,
-// TestEnvelopeBoundaryValidation, TestSanitizeURLDropsOpaqueCredentials,
-// TestWarningEnvelopeNeverPersistsOpaqueCredential, and TestConfigValidation.
-// These cover the emission paths the fixture pack cannot carry (RBAC group,
-// ingress edges) with expectations the lane author wrote against in-tree
-// behavior, so they are an independent oracle for the port — not
-// self-derived. Only identifiers changed (local consts, slice envelopes).
+// Unit tests covering emission paths beyond the baseline fixture pack (RBAC
+// group, ingress edges, GCP workload identity pool gating, envelope boundary
+// validation, URL sanitization, warning credential redaction, and config
+// validation).
 
 const portedCredentialSentinel = "EMBEDDED-CRED-SENTINEL-6119"
 

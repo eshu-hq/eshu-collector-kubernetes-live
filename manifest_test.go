@@ -61,12 +61,12 @@ func loadManifest(t *testing.T) sdkconformance.Manifest {
 	return manifest
 }
 
-// TestScopeKindAndSourceSystemMatchTheInTreeBaseline proves the cutover keeps
-// the durable identity the in-tree collector used: scope kind "cluster",
-// source system and collector kind "kubernetes_live" on the emission core,
-// the shim contract, and the claim boundary. Stable keys embed these values,
-// so any drift renames every fact.
-func TestScopeKindAndSourceSystemMatchTheInTreeBaseline(t *testing.T) {
+// TestScopeKindAndSourceSystemMatchBaseline proves the collector keeps the
+// canonical durable identity: scope kind "cluster", source system and
+// collector kind "kubernetes_live" on the emission core, the shim contract,
+// and the claim boundary. Stable keys embed these values, so any drift
+// renames every fact.
+func TestScopeKindAndSourceSystemMatchBaseline(t *testing.T) {
 	t.Parallel()
 
 	if kuberneteslive.CollectorKind != "kubernetes_live" {
@@ -79,9 +79,9 @@ func TestScopeKindAndSourceSystemMatchTheInTreeBaseline(t *testing.T) {
 		t.Fatalf("ComponentID = %q, want dev.eshu.collector.kubernetes-live", ComponentID)
 	}
 
-	// The parity fixture pack pins the in-tree scope and source system
+	// The parity fixture pack pins the canonical scope and source system
 	// verbatim; the shim must agree with it.
-	raw, err := os.ReadFile("kuberneteslive/testdata/8859-parity-kubernetes-live.json")
+	raw, err := os.ReadFile("kuberneteslive/testdata/parity-kubernetes-live.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	if manifest.Metadata.Version != "0.3.2" {
 		t.Fatalf("metadata.version = %q, want 0.3.2", manifest.Metadata.Version)
 	}
-	// The floor excludes pre-#13386 core v0.1.0, which fails closed on the
+	// The floor excludes pre-cursor core v0.1.0, which fails closed on the
 	// additive top-level "cursor" result key this release emits.
 	if manifest.Spec.CompatibleCore != ">=0.1.1 <0.2.0" {
 		t.Fatalf("spec.compatibleCore = %q, want >=0.1.1 <0.2.0", manifest.Spec.CompatibleCore)

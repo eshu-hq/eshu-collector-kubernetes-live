@@ -6,85 +6,38 @@ package kuberneteslive
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/conformance"
 	"github.com/eshu-hq/eshu-sdk/factschema/fixturepack"
+	"gopkg.in/yaml.v3"
 )
 
 // Publication-conformance proofs, split from proof_parity_test.go under
-// the 500-line cap: the emitted-family manifest and the schema and
+// the 500-line cap: the checked-in manifest and the schema and
 // full-harness checks.
 
-// proofManifest declares this producer's emitted families for the
-// conformance harness: the 4 in-tree kubernetes_live kinds, the 9 posture
-// kinds, and the 10 #39 object kinds plus the 3 #40 optional-CRD kinds the
-// manifest/contract/grants advertise (26 total), all reported
-// confidence, all trusted to this producer's two collector kinds. The
-// fixture pack pins 10 of them; the remaining three (rbac_role,
-// rbac_binding, pod_identity_association) are proven by synthetic fixtures
-// in TestExtractedMissingKindsPassConformance.
+// proofManifest loads the checked-in manifest.yaml and declares the
+// source-evidence-only reducer phase required by fixture-mode conformance.
 func proofManifest() conformance.Manifest {
-	families := []conformance.FactFamily{
-		{Kind: KubernetesNamespaceFactKind, SchemaVersions: []string{KubernetesNamespaceSchemaVersion}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesPodTemplateFactKind, SchemaVersions: []string{KubernetesPodTemplateSchemaVersion}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesRelationshipFactKind, SchemaVersions: []string{KubernetesRelationshipSchemaVersion}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesWarningFactKind, SchemaVersions: []string{KubernetesWarningSchemaVersion}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesServiceAccountFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesRBACRoleFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesRBACBindingFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesWorkloadIdentityUseFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesGCPWorkloadIdentityBindingFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: KubernetesServiceAccountTokenPostureFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: EKSIRSAAnnotationFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: EKSPodIdentityAssociationFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: SecretsIAMCoverageWarningFactKind, SchemaVersions: []string{SecretsIAMSchemaVersionV1}, SourceConfidence: []string{"reported"}},
+	raw, err := os.ReadFile("../manifest.yaml")
+	if err != nil {
+		panic("read ../manifest.yaml: " + err.Error())
 	}
-	for _, kind := range KubernetesObjectFactKinds() {
-		families = append(families, conformance.FactFamily{
-			Kind: kind, SchemaVersions: []string{KubernetesObjectSchemaVersion}, SourceConfidence: []string{"reported"},
-		})
+	var manifest conformance.Manifest
+	if err := yaml.Unmarshal(raw, &manifest); err != nil {
+		panic("parse ../manifest.yaml: " + err.Error())
 	}
-	return conformance.Manifest{
-		APIVersion: "eshu.dev/v1alpha1",
-		Kind:       "ComponentPackage",
-		Metadata: conformance.Metadata{
-			ID:        "dev.eshu.collector.kubernetes-live",
-			Name:      "Kubernetes live collector",
-			Publisher: "eshu-hq",
-			Version:   "0.1.0",
-		},
-		Spec: conformance.Spec{
-			CompatibleCore: ">=0.0.5 <0.2.0",
-			ComponentType:  "collector",
-			CollectorKinds: []string{CollectorKind, PostureCollectorKind},
-			Runtime: conformance.RuntimeContract{
-				SDKProtocol: sdkcollector.ProtocolVersionV1Alpha1,
-				Adapter:     "process",
-			},
-			// Proof placeholder: the release artifact does not exist yet
-			// (cutover phase). The digest below is not a published claim;
-			// it satisfies the harness's artifact-presence rule so payload
-			// conformance can run before release.
-			Artifacts: []conformance.Artifact{{
-				Platform: "linux/amd64",
-				Image:    "ghcr.io/eshu-hq/eshu-collector-kubernetes-live@sha256:0000000000000000000000000000000000000000000000000000000000000000",
-			}},
-			EmittedFacts: families,
-			ConsumerContracts: conformance.ConsumerContracts{
-				Reducer: conformance.ReducerContract{
-					Phases: []string{conformance.SourceEvidenceOnlyReducerPhase},
-				},
-			},
-		},
-	}
+	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
+	return manifest
 }
 
 // proofCoreFacts authorizes this producer's exact emission coverage per
-// reserved kind: each kind lists the collector kinds that emit it and the
-// schema versions they emit, with payload schemas resolved from the pinned
+// reserved kind: each kind lists the collector kind that emits it and the
+// schema versions it emits, with payload schemas resolved from the pinned
 // fixture pack.
 func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.CoreFactContext, map[string]json.RawMessage) {
 	if t != nil {
@@ -96,20 +49,13 @@ func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.C
 	for _, family := range manifest.Spec.EmittedFacts {
 		schema, ok := fixturepack.SchemaFor(family.Kind)
 		if !ok {
-			t.Fatalf("pinned fixture pack ships no schema for %q", family.Kind)
+			if t != nil {
+				t.Fatalf("pinned fixture pack ships no schema for %q", family.Kind)
+			}
+			panic("pinned fixture pack ships no schema for " + family.Kind)
 		}
 		schemas[family.Kind] = schema
-		// Dual-kind authorization: every kind this producer emits is
-		// covered under the claim's primary collector kind
-		// (kubernetes_live); posture kinds are additionally covered under
-		// their family kind (secrets_iam_posture), which each fact
-		// preserves per fact in its source ref. The harness matches the
-		// fixture claim kind, so the primary entry is what the proof
-		// exercises; the family entry documents the preserved seam.
 		emissions := []conformance.CoreFactEmission{{CollectorKind: CollectorKind, SchemaVersions: family.SchemaVersions}}
-		if familyKind := proofWantCollectorKind(family.Kind); familyKind != CollectorKind {
-			emissions = append(emissions, conformance.CoreFactEmission{CollectorKind: familyKind, SchemaVersions: family.SchemaVersions})
-		}
 		authorizations = append(authorizations, conformance.CoreFactAuthorization{
 			Kind:             family.Kind,
 			Emissions:        emissions,
@@ -124,7 +70,7 @@ func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.C
 	}, schemas
 }
 
-// proofSnapshots collects both fixture scopes through the extracted source
+// proofSnapshots collects both fixture scopes through the source
 // and converts each to an SDK Result for one claim.
 func proofSnapshots(t *testing.T) []sdkcollector.Result {
 	t.Helper()
@@ -152,9 +98,7 @@ func proofSnapshots(t *testing.T) []sdkcollector.Result {
 	return fixtures
 }
 
-// proofK8sOnly returns the fixtures with only kubernetes_live.* facts kept,
-// for the full-harness half of the proof (see below for why posture facts
-// travel a schema-only path until the SDK allowlist grows).
+// proofK8sOnly returns the fixtures with only kubernetes_live.* facts kept.
 func proofK8sOnly(fixtures []sdkcollector.Result) []sdkcollector.Result {
 	out := make([]sdkcollector.Result, 0, len(fixtures))
 	for _, fixture := range fixtures {
@@ -172,9 +116,10 @@ func proofK8sOnly(fixtures []sdkcollector.Result) []sdkcollector.Result {
 
 func proofK8sManifest() (conformance.Manifest, *conformance.CoreFactContext, map[string]json.RawMessage, []string) {
 	manifest := proofManifest()
+	allFamilies := manifest.Spec.EmittedFacts
 	manifest.Spec.EmittedFacts = nil
 	manifest.Spec.CollectorKinds = []string{CollectorKind}
-	for _, family := range proofManifest().Spec.EmittedFacts {
+	for _, family := range allFamilies {
 		if strings.HasPrefix(family.Kind, "kubernetes_live.") {
 			manifest.Spec.EmittedFacts = append(manifest.Spec.EmittedFacts, family)
 		}
@@ -190,11 +135,8 @@ func proofK8sManifest() (conformance.Manifest, *conformance.CoreFactContext, map
 // TestExtractedPayloadsPassConformance proves the kubernetes_live.* facts,
 // including pod_template, satisfy the full SDK publication contract: the
 // conformance harness (manifest, trusted coverage, payload schemas,
-// claim/ref agreement, credential-free URIs) passes in the producer's own
-// module against the producer's own output. Collector rc.4 allowlists the
-// redaction-safe containers.env_from_secret bool (SDK PR eshu-hq/eshu-sdk#28,
-// issue eshu-hq/eshu-sdk#26), so pod_template runs here instead of a
-// schema-only path.
+// claim/ref agreement, credential-free URIs) passes against the checked-in
+// manifest and the collector's output.
 func TestExtractedPayloadsPassConformance(t *testing.T) {
 	t.Parallel()
 
@@ -221,17 +163,7 @@ func TestExtractedPayloadsPassConformance(t *testing.T) {
 }
 
 // TestExtractedPodTemplatePayloadsMatchPackSchemas proves the pod_template
-// facts the extracted producer emits satisfy the JSON Schema shapes the
-// pinned fixture pack ships — the same shapes the target reducer release
-// consumes.
-//
-// It runs the schema-only check (conformance.ValidatePayloadSchemas)
-// alongside the full publication harness above (see
-// TestExtractedPayloadsPassConformance): collector rc.4 allowlists the
-// redaction-safe containers.env_from_secret bool
-// (collector/envelope.go ContainerSummary.EnvFromSecret), so the full harness
-// now proves pod_template publication and this shape check pins the pack
-// contract.
+// facts satisfy the JSON Schema shapes shipped by the pinned fixture pack.
 func TestExtractedPodTemplatePayloadsMatchPackSchemas(t *testing.T) {
 	t.Parallel()
 
@@ -259,28 +191,36 @@ func TestExtractedPodTemplatePayloadsMatchPackSchemas(t *testing.T) {
 	}
 }
 
-// TestExtractedPosturePayloadsMatchPackSchemas proves the posture facts the
-// extracted producer emits satisfy the JSON Schema shapes the pinned fixture
-// pack ships — the same shapes the target reducer release consumes.
-//
-// It runs the schema-only check (conformance.ValidatePayloadSchemas), not the
-// full publication harness, for one SDK-owned reason: the published
-// collector's fail-closed payload-key heuristic
-// (collector/validation.go validatePayloadKeys) rejects legacy posture field
-// names that are provably not credentials — integer counts
-// (secret_ref_count, image_pull_secret_ref_count) and closed-enum strings
-// (automount_token, projected_service_account_token) — while the SDK's own
-// redactionSafePayloadKeys allowlist carries no entry for them. Renaming the
-// fields would break the byte-pinned cutover contract, so the fix belongs to
-// the SDK (allowlist entries, owned by eshu-hq/eshu#8851): this proof records
-// the handoff and pins everything else green. The full-harness posture half
-// goes green with the SDK release that carries the allowlist.
+// TestExtractedPosturePayloadsMatchPackSchemas proves the full fixture results
+// (including all posture fact kinds carrying redaction-safe allowlisted keys
+// such as secret_ref_count, image_pull_secret_ref_count, automount_token, and
+// projected_service_account_token) pass both conformance.Run(ModeFixture) and
+// the pinned fixture pack payload schemas against the checked-in manifest.yaml.
 func TestExtractedPosturePayloadsMatchPackSchemas(t *testing.T) {
 	t.Parallel()
 
 	manifest := proofManifest()
-	_, schemas := proofCoreFacts(t, manifest)
+	coreFacts, schemas := proofCoreFacts(t, manifest)
+	reserved := make([]string, 0, len(manifest.Spec.EmittedFacts))
+	for _, family := range manifest.Spec.EmittedFacts {
+		reserved = append(reserved, family.Kind)
+	}
 	fixtures := proofSnapshots(t)
+
+	report := conformance.Run(conformance.Request{
+		Manifest:          manifest,
+		Fixtures:          fixtures,
+		Mode:              conformance.ModeFixture,
+		ReservedFactKinds: reserved,
+		CoreFacts:         coreFacts,
+		PayloadSchemas:    schemas,
+	})
+	if !report.OK() {
+		t.Fatalf("full posture+k8s conformance findings = %#v, want passed", report.Findings)
+	}
+	if report.Summary.FixtureCount != len(fixtures) {
+		t.Fatalf("FixtureCount = %d, want %d", report.Summary.FixtureCount, len(fixtures))
+	}
 	for i, fixture := range fixtures {
 		if err := conformance.ValidatePayloadSchemas(schemas, fixture); err != nil {
 			t.Fatalf("fixture[%d] payload schema: %v", i, err)

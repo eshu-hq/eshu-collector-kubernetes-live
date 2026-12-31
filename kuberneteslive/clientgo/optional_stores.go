@@ -14,7 +14,7 @@ import (
 )
 
 // ExternalSecret provider resolution from SecretStore and ClusterSecretStore
-// metadata (eshu-hq/eshu-collector-kubernetes-live#45).
+// metadata.
 //
 // An ExternalSecret names its store (spec.secretStoreRef, and optionally a
 // per-entry sourceRef.storeRef) but not the provider behind it. The provider

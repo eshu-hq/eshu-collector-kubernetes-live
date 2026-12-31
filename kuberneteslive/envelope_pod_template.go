@@ -13,12 +13,10 @@ import (
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 )
 
-// Provenance: ContainerSummary, PodTemplateObservation, NewPodTemplateEnvelope,
-// and typedContainer moved here from envelope.go (ported from
-// go/internal/collector/kuberneteslive/envelope.go at core commit
-// 95dfc56ebb54) so the schema 1.4.0 enrichment (#39) fits the file-size cap.
-// Every 1.4.0 field is nil when absent, so a 1.3.0-shaped observation encodes
-// to byte-identical payload JSON.
+// ContainerSummary, PodTemplateObservation, NewPodTemplateEnvelope, and
+// typedContainer live in this file to keep each source file under the 500-line
+// cap. Every schema 1.4.0 field is nil when absent, so a 1.3.0-shaped
+// observation encodes to byte-identical payload JSON.
 
 // ContainerSummary is the redacted, metadata-only view of one container or
 // init container. It carries image references and declared shape, never
@@ -67,8 +65,8 @@ type PodTemplateObservation struct {
 	Labels         map[string]string
 	// Annotations are the workload's declared annotations, carried through to
 	// the emitted fact's optional Annotations field. It exists to surface the
-	// ArgoCD argocd.argoproj.io/tracking-id annotation, the declared->live
-	// identity signal #5471 F2 introduces. Nil when the source object had no
+	// ArgoCD argocd.argoproj.io/tracking-id annotation for declared-to-live
+	// identity correlation. Nil when the source object had no
 	// annotations or none were observed.
 	Annotations         map[string]string
 	GenerationID        string

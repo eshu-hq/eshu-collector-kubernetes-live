@@ -20,8 +20,8 @@ import (
 // listed metadata-only objects into Kubernetes live and Kubernetes
 // secrets/IAM source facts, marks the generation partial when any resource
 // family list was incomplete, and records owner-reference and ingress-to-service
-// relationships. #39 adds the Service and Ingress object facts, the core
-// object families (core_objects.go), and a final secret-metadata pass.
+// relationships, Service and Ingress object facts, core object families
+// (core_objects.go), and a final secret-metadata pass.
 type generationBuilder struct {
 	source              *Source
 	target              ClusterTarget
@@ -105,7 +105,7 @@ func (b *generationBuilder) run(ctx context.Context, client Client) error {
 	if err := b.collectCoreObjects(ctx, client); err != nil {
 		return err
 	}
-	// Optional CRDs (#40) before the secret pass: ExternalSecret and
+	// Optional CRDs before the secret pass: ExternalSecret and
 	// SecretProviderClass target names are Secret references too.
 	if err := b.collectOptionalResources(ctx, client); err != nil {
 		return err

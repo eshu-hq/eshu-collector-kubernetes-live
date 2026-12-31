@@ -94,8 +94,8 @@ func (h Handler) Handle(ctx context.Context, request Request) (sdk.Result, error
 func (h Handler) HandleWithCursor(ctx context.Context, request Request) (sdk.Result, *scopecursor.Update, error) {
 	started := h.now()
 	metrics := newClaimMetrics(h.Meter)
-	// Release E step 1: host_scope_cursor is extracted before strict config
-	// decoding. A malformed value fails open to a full scan with one bounded
+	// host_scope_cursor is extracted before strict config decoding.
+	// A malformed value fails open to a full scan with one bounded
 	// diagnostic line, never a failed claim.
 	var cursor hostCursor
 	cursor, request.Config = extractHostCursor(request.Config)
@@ -200,11 +200,10 @@ func (h Handler) handle(
 // handleReplay serves one claim from a pre-recorded cassette: it loads the
 // file, replays the one scope the claim names, and completes the result on
 // the same budgets-and-status path as a live snapshot. There is no commit
-// boundary on this side — the host commits the returned result — so parity
-// with the in-tree cassette source is proved at sdk.Result level. Record
-// capture is deliberately absent here: without a cluster there is nothing to
-// capture, and the stdio claim plane returns one result with no artifact
-// egress for a cassette, so recording stays in-tree.
+// boundary on this side — the host commits the returned result — so replay
+// parity is proved at sdk.Result level. Record capture is deliberately absent
+// here: without a cluster there is nothing to capture, and the stdio claim
+// plane returns one result with no artifact egress for a cassette.
 func (h Handler) handleReplay(
 	ctx context.Context,
 	claim sdk.Claim,

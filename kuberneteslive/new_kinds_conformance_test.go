@@ -12,8 +12,8 @@ import (
 	"github.com/eshu-hq/eshu-sdk/collector/conformance"
 )
 
-// TestNewObjectKindsPassConformance proves the ten #39 object kinds, the three
-// #40 optional-CRD kinds, and the enriched pod_template satisfy the full SDK
+// TestNewObjectKindsPassConformance proves the ten core object kinds, the three
+// optional-CRD kinds, and the enriched pod_template satisfy the full SDK
 // publication contract (manifest, trusted coverage, pack payload schemas,
 // claim/ref agreement, and the payload redaction walk, including the
 // kubernetes_live Secret-reference carve-outs for secret_refs,
@@ -28,7 +28,7 @@ func TestNewObjectKindsPassConformance(t *testing.T) {
 	present := proofKindMultiset(snapshot.Envelopes)
 	for _, kind := range KubernetesObjectFactKinds() {
 		if present[kind] == 0 {
-			t.Fatalf("snapshot carries no %q fact; the proof must span every #39/#40 object kind", kind)
+			t.Fatalf("snapshot carries no %q fact; the proof must span every core and optional object kind", kind)
 		}
 	}
 	result, err := ToSDKResult(proofClaim(snapshot.Scope, snapshot.Generation, 3), snapshot)
@@ -137,7 +137,7 @@ func TestSensitiveShapedSelectorKeysDropAfterMatching(t *testing.T) {
 }
 
 // TestNewObjectKindsDigestIgnoresListOrder proves the content digest for the
-// #39 kinds is independent of API list order.
+// object kinds is independent of API list order.
 func TestNewObjectKindsDigestIgnoresListOrder(t *testing.T) {
 	t.Parallel()
 

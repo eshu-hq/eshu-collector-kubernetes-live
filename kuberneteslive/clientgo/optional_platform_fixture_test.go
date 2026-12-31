@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-// Platform controller fixtures (eshu-hq/eshu-collector-kubernetes-live#48):
+// Platform controller fixtures:
 // one custom resource of every platform family, seeded with the canary in
 // every value the collector must not read, plus hostile CompositeResource-
 // Definitions the collector must refuse to list.

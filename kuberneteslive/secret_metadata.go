@@ -13,7 +13,7 @@ import (
 	kuberneteslivev1 "github.com/eshu-hq/eshu-sdk/factschema/kuberneteslive/v1"
 )
 
-// Secret metadata seam (eshu-hq/eshu-collector-kubernetes-live#39).
+// Secret metadata seam.
 //
 // The collector never lists or reads Secrets: the Client interface has no
 // Secret method and the client-go adapter never calls the Secrets API. A

@@ -28,7 +28,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
-// coreFamilyCalls calls every #39 list family on adapter.
+// coreFamilyCalls calls every optional core object list family on adapter.
 func coreFamilyCalls(adapter *Adapter) map[string]func(context.Context) (bool, string, error) {
 	wrap := func(partial bool, reason string, err error) (bool, string, error) { return partial, reason, err }
 	return map[string]func(context.Context) (bool, string, error){
@@ -99,13 +99,13 @@ func TestCoreObjectFamiliesDegradeOnForbiddenAndNotFound(t *testing.T) {
 		}
 	}
 
-	// NotFound stays a hard error for the in-tree families.
+	// NotFound stays a hard error for baseline families.
 	client := fake.NewClientset()
 	client.PrependReactor("list", "services", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, apierrors.NewNotFound(schema.GroupResource{Resource: "services"}, "")
 	})
 	if _, err := NewAdapter(client).ListServices(ctx); err == nil {
-		t.Fatal("services NotFound error = nil, want the in-tree families unchanged")
+		t.Fatal("services NotFound error = nil, want baseline families unchanged")
 	}
 }
 

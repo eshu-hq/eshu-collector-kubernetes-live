@@ -69,10 +69,11 @@ func liveHostEnvelope() map[string]any {
 	}
 }
 
-// TestResolveTargetAcceptsTopLevelLimitsEnvelope is the eshu-hq/eshu#8861
-// lesson applied from day one: the host forwards the full activation config
-// subtree, so a {"targets":[...]} config carrying a top-level limits object
-// must resolve instead of failing every claim terminal with invalid_config.
+// TestResolveTargetAcceptsTopLevelLimitsEnvelope verifies that the host
+// activation config envelope resolves cleanly: the host forwards the full
+// activation config subtree, so a {"targets":[...]} config carrying a
+// top-level limits object must resolve instead of failing every claim terminal
+// with invalid_config.
 func TestResolveTargetAcceptsTopLevelLimitsEnvelope(t *testing.T) {
 	t.Parallel()
 

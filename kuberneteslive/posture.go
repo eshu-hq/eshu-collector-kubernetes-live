@@ -14,9 +14,9 @@ import (
 // kubernetes_rbac_validate.go, normalize.go, and the Kubernetes/GCP identity
 // helpers from gcp_identity.go) at core commit 95dfc56ebb54.
 //
-// The in-tree posture package serves every collector family (AWS, GCP, vault,
-// Kubernetes); only the Kubernetes-relevant subset travels with this
-// extraction. AWS/vault constructors, payloads, and contexts stay in core.
+// Kubernetes secrets/IAM posture envelope constructors and identity helpers
+// for service accounts, RBAC roles/bindings, workload identity, token posture,
+// EKS IRSA / Pod Identity, and coverage warnings.
 // Import rewrites only: facts.Envelope/Ref/StableID -> local model/stable,
 // factsidentity.*Kind/SecretsIAMSchemaVersionV1 -> kinds.go. The shared seam's
 // known pre-extraction gap (posture SourceURI carried verbatim, not
@@ -263,8 +263,6 @@ func NewEKSIRSAAnnotationEnvelope(observation EKSIRSAAnnotationObservation) (Env
 
 // NewEKSPodIdentityAssociationEnvelope builds an
 // eks_pod_identity_association source fact when association evidence exists.
-// The in-tree lane never emits it today; the constructor travels with the
-// seam so the cutover keeps the full posture surface.
 func NewEKSPodIdentityAssociationEnvelope(observation EKSPodIdentityAssociationObservation) (Envelope, error) {
 	if err := validateKubernetesContext(observation.Context); err != nil {
 		return Envelope{}, err

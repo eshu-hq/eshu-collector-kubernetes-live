@@ -15,8 +15,8 @@
 # work); the weekly schedule runs every default-on lane (fail closed) and
 # files an issue through file-findings when the security lanes fail.
 #
-# Fixture classification (Eshu #9200 lesson: JSON under code paths is code):
-# kuberneteslive/testdata/8859-parity-kubernetes-live.json is read by
+# Fixture classification (JSON under code paths is code):
+# kuberneteslive/testdata/parity-kubernetes-live.json is read by
 # kuberneteslive/proof_parity_test.go and manifest_test.go; manifest.yaml is
 # go:embed'ed by manifest_embed.go and read by manifest_test.go and
 # release_version_test.go; grant.example.json is read by manifest_test.go;

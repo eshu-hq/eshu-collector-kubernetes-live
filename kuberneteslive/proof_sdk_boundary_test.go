@@ -28,9 +28,9 @@ func envelopesOfKind(envelopes []Envelope, kind string) []Envelope {
 	return out
 }
 
-// proofClaim builds the core-owned work-item identity for one collected
-// snapshot, mirroring what the host passes at cutover: scope and generation
-// from the observed evidence, fencing token formatted at the seam.
+// proofClaim builds the host-shaped work-item identity for one collected
+// snapshot: scope and generation from the observed evidence, fencing token
+// formatted at the seam.
 func proofClaim(scope ScopeInfo, generation GenerationInfo, fencingToken int64) sdkcollector.Claim {
 	observedAt := generation.ObservedAt
 	return sdkcollector.Claim{

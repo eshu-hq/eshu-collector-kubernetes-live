@@ -5,10 +5,8 @@ package kuberneteslive
 
 import "regexp"
 
-// Provenance: ported from go/internal/collector/kuberneteslive/types.go at
-// core commit 95dfc56ebb54. The CollectorKind constant was
-// string(scope.CollectorKubernetesLive); the in-tree value is
-// "kubernetes_live" and is pinned byte-exact by the parity proof test.
+// CollectorKind identifies the kubernetes_live collector family and is pinned
+// byte-exact by the parity proof test.
 
 const (
 	// CollectorKind is the durable collector family identifier for facts and

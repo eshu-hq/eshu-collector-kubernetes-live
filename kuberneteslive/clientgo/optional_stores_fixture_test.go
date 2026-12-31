@@ -9,10 +9,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// SecretStore and ClusterSecretStore fixtures for provider resolution
-// (eshu-hq/eshu-collector-kubernetes-live#45). Every value nested under
-// spec.provider carries the canary: the collector may read only the
-// top-level provider key name.
+// SecretStore and ClusterSecretStore fixtures for provider resolution.
+// Every value nested under spec.provider carries the canary: the collector may
+// read only the top-level provider key name.
 
 // canaryLowerKey is the canary as a lowercased provider key: the shape check
 // must reject it, and no fact, result, or log may carry it.

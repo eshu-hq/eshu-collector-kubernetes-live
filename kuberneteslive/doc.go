@@ -3,15 +3,13 @@
 
 // Package kuberneteslive is the standalone Kubernetes live collector emission core.
 //
-// It emits the same kubernetes_live.* and secrets-IAM posture facts as the
-// in-tree source it was extracted from, built only on the published SDK
-// contracts github.com/eshu-hq/eshu-sdk/collector and
+// It emits kubernetes_live.* and secrets-IAM posture facts built only on the
+// published SDK contracts github.com/eshu-hq/eshu-sdk/collector and
 // github.com/eshu-hq/eshu-sdk/factschema, at the versions go.mod pins.
 //
-// There are no replace directives and no imports of the core repository.
-// Ported files carry a provenance note naming the in-tree origin file and the
-// core commit they were cut from; behavior parity with that commit is pinned
-// by the parity proof test in this package.
+// There are no replace directives and no imports of the core repository;
+// behavior parity is pinned by the parity and conformance test suites in this
+// package.
 //
 // Beyond the base four kinds, the
 // collector emits ten metadata-only object kinds — service, ingress, node,

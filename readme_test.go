@@ -63,6 +63,8 @@ func TestReadmeProofClaimsCoverPodTemplateFullHarness(t *testing.T) {
 		"all 27 emitted kinds",
 		"containers.env_from_secret",
 		"TestExtractedPayloadsPassConformance",
+		"TestExtractedPosturePayloadsMatchPackSchemas",
+		"TestClientGoHTTPAdapterPassesConformance",
 		"k8s_rbac_role",
 		"k8s_rbac_binding",
 		"eks_pod_identity_association",
@@ -74,9 +76,10 @@ func TestReadmeProofClaimsCoverPodTemplateFullHarness(t *testing.T) {
 	for _, gone := range []string{
 		"except `pod_template`",
 		"TestExtractedPodTemplateFullHarnessStillBlocked",
+		"It never calls\n`get` on objects",
 	} {
 		if strings.Contains(text, gone) {
-			t.Errorf("README.md still mentions spent exclusion %q", gone)
+			t.Errorf("README.md still mentions stale claim %q", gone)
 		}
 	}
 	for _, stale := range []string{"all 10 emitted kinds", "all 10\nemitted kinds", "all 13 emitted kinds", "all 13\nemitted kinds", "all 23 emitted kinds", "all 23\nemitted kinds", "all 26 emitted kinds", "all 26\nemitted kinds"} {

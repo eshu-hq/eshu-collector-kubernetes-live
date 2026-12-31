@@ -14,8 +14,7 @@ import (
 
 // TestCassetteLoaderRejectsBadSchema proves the cassette loader enforces the
 // recorded schema contract before any fact is built: a wrong schema_version,
-// zero scopes, and missing required fields all fail closed. It mirrors the
-// in-tree format.go validation the port copies.
+// zero scopes, and missing required fields all fail closed.
 func TestCassetteLoaderRejectsBadSchema(t *testing.T) {
 	t.Parallel()
 
@@ -147,7 +146,7 @@ func TestCassetteReplayYieldsClaimedScopeOnly(t *testing.T) {
 		t.Fatalf("CollectorKind = %q, want the scope kind default", envelope.CollectorKind)
 	}
 	if envelope.FencingToken != 1 {
-		t.Fatalf("FencingToken = %d, want the in-tree default 1", envelope.FencingToken)
+		t.Fatalf("FencingToken = %d, want default 1", envelope.FencingToken)
 	}
 	if envelope.SourceConfidence != SourceConfidenceReported {
 		t.Fatalf("SourceConfidence = %q, want reported", envelope.SourceConfidence)
@@ -186,13 +185,8 @@ func parityClaim() sdkcollector.Claim {
 // TestCassetteReplayDeterminismAndGolden proves what this repo can pin about
 // cassette replay: the same scope yields the same ordered facts and stable
 // keys, fact IDs re-derive deterministically across replays, and the wire
-// facts match the checked-in golden file byte for byte. The File/Scope/Fact
-// validation plus the envelope mapping are a mechanical port of the in-tree
-// format.go/source.go at core commit 95dfc56ebb54, and the fact-ID derivation
-// resolves through the published SDK identity package whose StableID body is
-// identical to the in-tree one by code inspection: cross-system fact-ID
-// equality with the in-tree DeriveFactID is assumed, not guarded by any test
-// here, since the in-tree source is not vendored in this repo.
+// facts match the checked-in golden file byte for byte using the published SDK
+// identity package.
 func TestCassetteReplayDeterminismAndGolden(t *testing.T) {
 	t.Parallel()
 
@@ -234,8 +228,7 @@ func TestCassetteReplayDeterminismAndGolden(t *testing.T) {
 	}
 
 	// Fact IDs must re-derive deterministically: the same cassette replays
-	// the same IDs every run, exactly like the in-tree source restamping
-	// from the CassetteReplay identity after a drain.
+	// the same IDs every run from the CassetteReplay identity.
 	again, err := ReplayClaimedScope(file, "kubernetes_live:replay-single")
 	if err != nil {
 		t.Fatalf("ReplayClaimedScope() error = %v", err)

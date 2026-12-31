@@ -13,7 +13,7 @@ import (
 
 const (
 	// PostureCollectorKind is the durable collector_kind for secrets/IAM
-	// posture facts (in-tree posture.CollectorKind).
+	// posture facts.
 	PostureCollectorKind = "secrets_iam_posture"
 	// ProviderKubernetes identifies Kubernetes RBAC and service-account source
 	// evidence in the secrets/IAM posture family.

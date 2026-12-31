@@ -15,14 +15,10 @@ import (
 	"testing"
 )
 
-// This file is new in the extraction: it is the #4047 cutover gate's
-// extracted-path half. It proves the extracted producer reproduces the
-// in-tree emission exactly — the same scopes, kinds, stable keys, fencing
-// tokens, and canonical payload bytes — against the same fixture-pack oracle
-// the in-tree parity pin was cut from
-// (testdata/8859-parity-kubernetes-live.json, copied verbatim from core; #39
-// changed only its pod_template schema_version 1.3.0 -> 1.4.0, an additive
-// bump that leaves every payload byte-identical).
+// Parity proof against the checked-in fixture-pack oracle
+// (testdata/parity-kubernetes-live.json): verifies scopes, kinds, stable keys,
+// fencing tokens, and canonical payload bytes remain byte-identical across
+// releases.
 
 type proofSnapshot struct {
 	scopeID      string
@@ -53,7 +49,7 @@ type proofCassetteScope struct {
 func loadProofOracle(t *testing.T) []proofCassetteScope {
 	t.Helper()
 
-	raw, err := os.ReadFile("testdata/8859-parity-kubernetes-live.json")
+	raw, err := os.ReadFile("testdata/parity-kubernetes-live.json")
 	if err != nil {
 		t.Fatalf("read fixture pack: %v", err)
 	}
@@ -106,14 +102,11 @@ func proofCanonicalJSON(t *testing.T, payload map[string]any) []byte {
 	return raw
 }
 
-// proofInTreeKinds are the kinds the in-tree oracle was cut over: the four
-// original kubernetes_live kinds and the nine posture kinds. The #39 object
-// kinds (Service, Ingress, Node, ...) have no in-tree producer, so the parity
-// pin compares only these and proves the rest is exactly #39 output; the new
-// kinds are proved by new_kinds_conformance_test.go instead. Core's cassette
-// recorder refuses networking/policy/autoscaling groups, so growing the
-// oracle with them would not mirror anything core can record.
-func proofInTreeKinds() map[string]bool {
+// proofBaselineKinds are the kinds covered by the baseline parity oracle: the
+// four core kubernetes_live kinds and the nine posture kinds. Additional
+// object kinds (Service, Ingress, Node, ...) are proven by
+// new_kinds_conformance_test.go instead.
+func proofBaselineKinds() map[string]bool {
 	return map[string]bool{
 		KubernetesPodTemplateFactKind:                true,
 		KubernetesRelationshipFactKind:               true,
@@ -131,12 +124,12 @@ func proofInTreeKinds() map[string]bool {
 	}
 }
 
-// proofSplitInTree returns the in-tree-kind envelopes and fails the test if
-// any other envelope is not a #39 object kind.
+// proofSplitInTree returns the baseline-kind envelopes and fails the test if
+// any other envelope is not a known Kubernetes object kind.
 func proofSplitInTree(t *testing.T, envelopes []Envelope) []Envelope {
 	t.Helper()
 
-	inTree := proofInTreeKinds()
+	baseline := proofBaselineKinds()
 	added := map[string]bool{}
 	for _, kind := range KubernetesObjectFactKinds() {
 		added[kind] = true
@@ -144,10 +137,10 @@ func proofSplitInTree(t *testing.T, envelopes []Envelope) []Envelope {
 	kept := make([]Envelope, 0, len(envelopes))
 	for _, envelope := range envelopes {
 		switch {
-		case inTree[envelope.FactKind]:
+		case baseline[envelope.FactKind]:
 			kept = append(kept, envelope)
 		case !added[envelope.FactKind]:
-			t.Fatalf("live kind %q is neither an in-tree nor a #39/#40 object kind", envelope.FactKind)
+			t.Fatalf("live kind %q is neither a baseline nor a known Kubernetes object kind", envelope.FactKind)
 		}
 	}
 	return kept
@@ -266,7 +259,7 @@ func TestExtractedParityMatchesFixturePack(t *testing.T) {
 	}
 	for _, kind := range KubernetesLiveFactKinds()[:4] {
 		if !union[kind] {
-			t.Fatalf("fixture pack covers no %q fact; parity pack must span all 4 in-tree kubernetes_live kinds", kind)
+			t.Fatalf("fixture pack covers no %q fact; parity pack must span all 4 core kubernetes_live kinds", kind)
 		}
 	}
 	for _, kind := range []string{
@@ -377,11 +370,10 @@ func TestExtractedHostileInputs(t *testing.T) {
 			continue
 		}
 		// KNOWN PRE-EXTRACTION GAP (pinned, not approved): the shared
-		// posture envelope seam only trims the source URI, so the
-		// secrets_iam_coverage_warning fact carries the credential-bearing
-		// URI verbatim. The extracted producer must sanitize or drop
-		// SourceURI for posture facts before production cutover; fixing the
-		// shared seam belongs to the secrets-IAM lane.
+		// posture envelope seam only trims the source URI, so the internal
+		// secrets_iam_coverage_warning envelope preserves the raw URI while
+		// the SDK wire boundary (sdkFact) sanitizes every SourceURI before
+		// emission.
 		if envelope.FactKind == SecretsIAMCoverageWarningFactKind {
 			if !strings.Contains(envelope.SourceRef.SourceURI, "HOSTILESECRET") {
 				t.Fatalf("posture SourceURI = %q, want the verbatim (unsanitized) pre-extraction bytes", envelope.SourceRef.SourceURI)

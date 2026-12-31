@@ -16,8 +16,8 @@ import (
 	"github.com/eshu-hq/eshu-collector-kubernetes-live/kuberneteslive"
 )
 
-// ListServices and ListIngresses moved here from adapter.go (#39) when the
-// Service and Ingress object facts added their spec and status mapping.
+// ListServices and ListIngresses live in this file alongside Service and
+// Ingress object spec/status mapping.
 
 // ListServices lists services across all namespaces. It maps the declared
 // type, cluster IP, external name, ports, selector, load-balancer ingress

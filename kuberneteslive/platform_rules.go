@@ -12,13 +12,11 @@ import (
 // Platform resource acceptance rules.
 //
 // Provenance: these rules mirror the reducer that projects
-// kubernetes_live.platform_resource, resolvePlatformResourceKind and
-// isDeniedDynamicPlatformGroup in eshu
-// go/internal/reducer/kubernetes/objects (build_platform.go and kinds.go at
-// core commit 8d510720b9, eshu-hq/eshu#12661). The reducer quarantines a
-// fact that breaks them as input_invalid. The collector applies the same
-// rules before it lists a custom resource and again before it emits one, so
-// a hostile or malformed CRD (a CompositeResourceDefinition naming
+// kubernetes_live.platform_resource, matching the reducer's validation rules
+// for platform resource kinds and denied dynamic platform groups. The reducer
+// quarantines a fact that breaks them as input_invalid. The collector applies
+// the same rules before it lists a custom resource and again before it emits
+// one, so a hostile or malformed CRD (a CompositeResourceDefinition naming
 // "secrets" under a custom group, say) is never listed and never becomes a
 // fact the reducer must reject. Change them only together with the reducer.
 
