@@ -159,10 +159,10 @@ Crossplane grant in
 
 ## What is proven
 
-Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.6.1-0.20261231032834-2202b6d45a55`,
+Exact `go.mod` pins: `github.com/eshu-hq/eshu-sdk/collector v0.6.1`,
 `github.com/eshu-hq/eshu-sdk/factschema v0.4.0`,
 `github.com/eshu-hq/eshu-sdk/otel v0.1.0`, and
-`github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0`. Proof carried by the
+`github.com/eshu-hq/eshu-sdk/runtimecontract v0.6.1`. Proof carried by the
 test suite includes full conformance checks for `kubernetes_live.*` facts
 including `pod_template` (`TestExtractedPayloadsPassConformance`),
 full conformance and pack-schema validation across all 27 emitted kinds
