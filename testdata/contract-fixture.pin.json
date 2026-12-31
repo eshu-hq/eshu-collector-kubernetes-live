@@ -1,12 +1,18 @@
 {
   "schema_version": "eshu.collector.producer_fixture_pin.v1",
   "fixture_path": "testdata/contract-fixture.json",
-  "sha256": "f073f1d1ddd5e29f234546d76aa7d94d3d7351297aacdd28003eb067cbc4cf75",
-  "fact_count": 24,
+  "sha256": "02413f5d29860e039e6f0132fc91783204464c6f7b6892e40d46fae0b5d098ae",
+  "fact_count": 35,
   "fact_kinds": [
+    "eks_irsa_annotation",
+    "k8s_gcp_workload_identity_binding",
     "k8s_rbac_binding",
     "k8s_rbac_role",
+    "k8s_service_account",
+    "k8s_service_account_token_posture",
+    "k8s_workload_identity_use",
     "kubernetes_live.config_map_metadata",
+    "kubernetes_live.external_secret",
     "kubernetes_live.gateway_route",
     "kubernetes_live.gitops_application",
     "kubernetes_live.hpa",
@@ -20,6 +26,7 @@
     "kubernetes_live.platform_resource",
     "kubernetes_live.pod_template",
     "kubernetes_live.relationship",
+    "kubernetes_live.secret_metadata",
     "kubernetes_live.service",
     "kubernetes_live.warning",
     "secrets_iam_coverage_warning"

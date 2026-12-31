@@ -50,9 +50,47 @@ func newProducerFixtureK8sServer(t *testing.T) *httptest.Server {
 				"kind":       "APIGroupList",
 				"apiVersion": "v1",
 				"groups": []map[string]any{
+					{"name": "external-secrets.io", "versions": []map[string]any{{"groupVersion": "external-secrets.io/v1", "version": "v1"}}},
 					{"name": "gateway.networking.k8s.io", "versions": []map[string]any{{"groupVersion": "gateway.networking.k8s.io/v1", "version": "v1"}}},
 					{"name": "argoproj.io", "versions": []map[string]any{{"groupVersion": "argoproj.io/v1alpha1", "version": "v1alpha1"}}},
 				},
+			})
+		case "/apis/external-secrets.io/v1":
+			writeJSON(w, map[string]any{
+				"kind": "APIResourceList", "apiVersion": "v1", "groupVersion": "external-secrets.io/v1",
+				"resources": []map[string]any{
+					{"name": "externalsecrets", "namespaced": true, "kind": "ExternalSecret", "verbs": []string{"list"}},
+					{"name": "secretstores", "namespaced": true, "kind": "SecretStore", "verbs": []string{"list"}},
+				},
+			})
+		case "/apis/external-secrets.io/v1/externalsecrets":
+			writeJSON(w, map[string]any{
+				"apiVersion": "external-secrets.io/v1", "kind": "ExternalSecretList",
+				"items": []map[string]any{{
+					"apiVersion": "external-secrets.io/v1", "kind": "ExternalSecret",
+					"metadata": map[string]any{"namespace": "payments", "name": "checkout-db-ext", "uid": "uid-es-1"},
+					"spec": map[string]any{
+						"refreshInterval": "1h",
+						"secretStoreRef":  map[string]any{"name": "aws-secrets", "kind": "SecretStore"},
+						"target":          map[string]any{"name": "checkout-db-synced"},
+						"data": []map[string]any{{
+							"secretKey": "db_password",
+							"remoteRef": map[string]any{"key": "prod/payments/db", "property": "password", "version": "v1"},
+						}},
+					},
+					"status": map[string]any{
+						"conditions": []map[string]any{{"type": "Ready", "status": "True", "reason": "SecretSynced"}},
+					},
+				}},
+			})
+		case "/apis/external-secrets.io/v1/secretstores":
+			writeJSON(w, map[string]any{
+				"apiVersion": "external-secrets.io/v1", "kind": "SecretStoreList",
+				"items": []map[string]any{{
+					"apiVersion": "external-secrets.io/v1", "kind": "SecretStore",
+					"metadata": map[string]any{"namespace": "payments", "name": "aws-secrets", "uid": "uid-ss-1"},
+					"spec":     map[string]any{"provider": map[string]any{"aws": map[string]any{"service": "SecretsManager"}}},
+				}},
 			})
 		case "/apis/gateway.networking.k8s.io/v1":
 			writeJSON(w, map[string]any{
@@ -182,89 +220,6 @@ func newProducerFixtureK8sServer(t *testing.T) *httptest.Server {
 					},
 				}},
 			})
-		case "/api/v1/serviceaccounts":
-			// eshu-sdk/collector@v0.6.1-0.20261231031356-9fb3a9305f32
-			// VerifyProducerFixture share-safety scrubbing only exempts
-			// azure_tag_observation.tag_value_fingerprints and does not yet
-			// exempt the Kubernetes fact-kind-scoped metadata keys admitted by
-			// validateFactPayload (SA posture secret_ref_count/automount_token,
-			// projected_service_account_token, external_secret remote_refs.secret_key,
-			// pod_template secret_refs, secret_metadata secret_type). Omit
-			// ServiceAccounts and secret references here so 19 kinds (16
-			// kubernetes_live.* plus k8s_rbac_role, k8s_rbac_binding, and
-			// secrets_iam_coverage_warning) verify cleanly; the remaining kinds
-			// stay covered by TestClientGoHTTPAdapterPassesConformance and
-			// TestExtractedPosturePayloadsMatchPackSchemas.
-			writeJSON(w, map[string]any{"apiVersion": "v1", "kind": "ServiceAccountList", "items": []any{}})
-		case "/api/v1/pods":
-			writeJSON(w, map[string]any{
-				"apiVersion": "v1", "kind": "PodList",
-				"items": []map[string]any{{
-					"metadata": map[string]any{
-						"namespace": "payments", "name": "checkout-abc", "uid": "uid-pod-1",
-						"labels": map[string]string{"app": "checkout"},
-						"ownerReferences": []map[string]any{{
-							"apiVersion": "apps/v1", "kind": "ReplicaSet", "name": "checkout-rs", "uid": "uid-rs-1",
-						}},
-					},
-					"spec": map[string]any{
-						"nodeName": "node-a",
-						"containers": []map[string]any{{
-							"name":  "app",
-							"image": "ghcr.io/acme/checkout:1.0.0",
-							"ports": []map[string]any{{"containerPort": 8080}},
-						}},
-					},
-					"status": map[string]any{
-						"phase": "Running",
-						"containerStatuses": []map[string]any{{
-							"name": "app", "image": "ghcr.io/acme/checkout:1.0.0",
-							"imageID": "ghcr.io/acme/checkout@sha256:1111111111111111111111111111111111111111111111111111111111111111",
-						}},
-					},
-				}},
-			})
-		case "/apis/apps/v1/deployments":
-			writeJSON(w, map[string]any{
-				"apiVersion": "apps/v1", "kind": "DeploymentList",
-				"items": []map[string]any{{
-					"metadata": map[string]any{
-						"namespace": "payments", "name": "checkout", "uid": "uid-dep-1",
-						"labels": map[string]string{"app": "checkout"},
-					},
-					"spec": map[string]any{
-						"replicas": 2,
-						"selector": map[string]any{"matchLabels": map[string]string{"app": "checkout"}},
-						"template": map[string]any{
-							"spec": map[string]any{
-								"containers": []map[string]any{{"name": "app", "image": "ghcr.io/acme/checkout:1.0.0"}},
-							},
-						},
-					},
-					"status": map[string]any{"readyReplicas": 2, "availableReplicas": 2},
-				}},
-			})
-		case "/apis/apps/v1/replicasets":
-			writeJSON(w, map[string]any{
-				"apiVersion": "apps/v1", "kind": "ReplicaSetList",
-				"items": []map[string]any{{
-					"metadata": map[string]any{
-						"namespace": "payments", "name": "checkout-rs", "uid": "uid-rs-1",
-						"ownerReferences": []map[string]any{{
-							"apiVersion": "apps/v1", "kind": "Deployment", "name": "checkout", "uid": "uid-dep-1",
-						}},
-					},
-					"spec": map[string]any{
-						"replicas": 2,
-						"selector": map[string]any{"matchLabels": map[string]string{"app": "checkout"}},
-						"template": map[string]any{
-							"spec": map[string]any{
-								"containers": []map[string]any{{"name": "app", "image": "ghcr.io/acme/checkout:1.0.0"}},
-							},
-						},
-					},
-				}},
-			})
 		case "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings":
 			// Return 403 on clusterrolebindings so the producer fixture also
 			// exercises kubernetes_live.warning and secrets_iam_coverage_warning.
@@ -372,6 +327,7 @@ func TestProducerFixtureConformance(t *testing.T) {
 		if err != nil {
 			t.Fatalf("VerifyProducerFixture(update) error = %v", err)
 		}
+		assertProducerFixtureManifestCoverage(t, manifest, opts.ProducerFixtureOptions, scopeID, artifact)
 		writeProducerFixture(t, artifact)
 		return
 	}
@@ -396,6 +352,7 @@ func TestProducerFixtureConformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyProducerFixture() error = %v", err)
 	}
+	assertProducerFixtureManifestCoverage(t, manifest, opts.ProducerFixtureOptions, scopeID, artifact)
 
 	if pin.SchemaVersion != conformance.ProducerFixturePinSchemaVersion {
 		t.Fatalf("pin.SchemaVersion = %q, want %q", pin.SchemaVersion, conformance.ProducerFixturePinSchemaVersion)
@@ -411,6 +368,99 @@ func TestProducerFixtureConformance(t *testing.T) {
 	}
 	if pin.SHA256 != artifact.SHA256 {
 		t.Fatalf("pin.SHA256 = %q, want %q", pin.SHA256, artifact.SHA256)
+	}
+}
+
+// assertProducerFixtureManifestCoverage proves the real client-go + Handler
+// producer fixture emits every live-collected fact kind declared in
+// manifest.yaml (26/27), and verifies the sole constructor-only manifest kind
+// (eks_pod_identity_association, which lives in the AWS EKS control plane API
+// rather than the Kubernetes API server and has no live collection path in
+// Handler.Handle) passes RecordProducerFixture so the union covers all 27/27
+// manifest-declared kinds.
+func assertProducerFixtureManifestCoverage(
+	t *testing.T,
+	manifest conformance.Manifest,
+	fixtureOpts conformance.ProducerFixtureOptions,
+	scopeID string,
+	artifact conformance.ProducerFixtureArtifact,
+) {
+	t.Helper()
+
+	manifestKinds := make([]string, 0, len(manifest.Spec.EmittedFacts))
+	wantLiveKinds := make([]string, 0, len(manifest.Spec.EmittedFacts))
+	for _, family := range manifest.Spec.EmittedFacts {
+		manifestKinds = append(manifestKinds, family.Kind)
+		if family.Kind != kuberneteslive.EKSPodIdentityAssociationFactKind {
+			wantLiveKinds = append(wantLiveKinds, family.Kind)
+		}
+	}
+	slices.Sort(manifestKinds)
+	slices.Sort(wantLiveKinds)
+
+	if len(manifestKinds) != 27 {
+		t.Fatalf("manifest declares %d emitted fact kinds, want 27", len(manifestKinds))
+	}
+	if !slices.Equal(artifact.FactKinds, wantLiveKinds) {
+		t.Fatalf("live producer fixture FactKinds (%d) = %v, want all %d live-emitted manifest kinds %v",
+			len(artifact.FactKinds), artifact.FactKinds, len(wantLiveKinds), wantLiveKinds)
+	}
+
+	kctx := kuberneteslive.KubernetesContext{
+		ClusterID:           "http-conformance",
+		ScopeID:             scopeID,
+		GenerationID:        "gen-http-1",
+		CollectorInstanceID: "k8s-http-conformance",
+		FencingToken:        1,
+		ObservedAt:          httpConformanceObservedAt,
+		SourceURI:           "https://kubernetes-live.example.test",
+	}
+	assocEnv, err := kuberneteslive.NewEKSPodIdentityAssociationEnvelope(
+		kuberneteslive.EKSPodIdentityAssociationObservation{
+			Context:            kctx,
+			AssociationID:      "a-http-conformance-1",
+			ClusterName:        "http-conformance",
+			Namespace:          "payments",
+			ServiceAccountName: "checkout-sa",
+			RoleARN:            "arn:aws:iam::123456789012:role/checkout",
+		},
+	)
+	if err != nil {
+		t.Fatalf("NewEKSPodIdentityAssociationEnvelope() error = %v", err)
+	}
+	collected := kuberneteslive.CollectedSnapshot{
+		Scope:      kuberneteslive.ScopeInfo{ScopeID: scopeID, ScopeKind: "cluster"},
+		Generation: kuberneteslive.GenerationInfo{GenerationID: kctx.GenerationID, ObservedAt: kctx.ObservedAt},
+		Envelopes:  []kuberneteslive.Envelope{assocEnv},
+	}
+	claim := sdk.Claim{
+		ComponentID:   kubelive.ComponentID,
+		InstanceID:    "k8s-http-conformance",
+		CollectorKind: kubelive.CollectorKind,
+		SourceSystem:  kubelive.SourceSystem,
+		Scope:         sdk.Scope{ID: scopeID, Kind: "cluster"},
+		SourceRunID:   "run-http-1",
+		GenerationID:  "gen-http-1",
+		WorkItemID:    "work-http-1",
+		FencingToken:  "1",
+		Attempt:       1,
+		Deadline:      httpConformanceObservedAt.Add(time.Hour),
+		ConfigHandle:  "config:http-conformance",
+	}
+	assocResult, err := kuberneteslive.ToSDKResult(claim, collected)
+	if err != nil {
+		t.Fatalf("ToSDKResult(eks_pod_identity_association) error = %v", err)
+	}
+	assocArtifact, err := conformance.RecordProducerFixture(assocResult, fixtureOpts)
+	if err != nil {
+		t.Fatalf("RecordProducerFixture(eks_pod_identity_association) error = %v", err)
+	}
+	covered := append(slices.Clone(artifact.FactKinds), assocArtifact.FactKinds...)
+	slices.Sort(covered)
+	covered = slices.Compact(covered)
+	if !slices.Equal(covered, manifestKinds) {
+		t.Fatalf("combined producer fixture FactKinds (%d) = %v, want all %d manifest kinds %v",
+			len(covered), covered, len(manifestKinds), manifestKinds)
 	}
 }
 
