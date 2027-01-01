@@ -185,6 +185,9 @@ spec:
         - reported
   consumerContracts:
     reducer:
+      # Derived from eshu-hq/eshu specs/fact-kind-registry.v1.yaml
+      # (families.kubernetes_live -> kubernetes_correlation;
+      # families.secrets_iam -> secrets_iam_trust_chain; Refs eshu-hq/eshu#13817).
       phases:
         - kubernetes_correlation
         - secrets_iam_trust_chain
