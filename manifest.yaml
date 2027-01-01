@@ -19,7 +19,7 @@ spec:
     adapter: process
   artifacts:
     - platform: linux/amd64
-      image: ghcr.io/eshu-hq/eshu-collector-kubernetes-live@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      image: ghcr.io/eshu-hq/eshu-collector-kubernetes-live@sha256:ed9e17d5e8a8f17f798a7563ad86a28d699487eabc9cb9f289ca890734faff01
   emittedFacts:
     - kind: kubernetes_live.pod_template
       payloadSchemaRef: kubernetes_live.pod_template
