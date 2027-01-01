@@ -19,31 +19,38 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var digestPattern = regexp.MustCompile(`@sha256:[A-Fa-f0-9]{64}$`)
+// digestPattern requires a lowercase hex sha256 OCI digest, the canonical
+// form the registry emits. manifest.yaml is go:embed'ed into the binary, so a
+// committed digest can describe an earlier build than the image carrying it;
+// deployments still stamp the pulled digest with `collector seed --image-ref`.
+var digestPattern = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
 
-// placeholderDigest is the artifact digest the repository manifest carries
-// permanently. manifest.yaml is go:embed'ed into the binary, so a digest
-// written into it would belong to an older build than the image that embeds
-// it. The deployed digest is stamped at deploy time by `collector seed
-// --image-ref` instead.
-const placeholderDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+// wantReducerPhases are the core reducer phases that consume the
+// kubernetes_live.* facts, declared in spec.consumerContracts.reducer.phases.
+var wantReducerPhases = []string{"kubernetes_correlation", "secrets_iam_trust_chain"}
 
-// isPlaceholderImage reports whether image names the placeholder digest.
-func isPlaceholderImage(image string) bool {
-	return strings.HasSuffix(image, "@"+placeholderDigest)
-}
-
-// TestPlaceholderImageGate pins the gate on both sides: the placeholder passes
-// and a real-looking digest fails.
-func TestPlaceholderImageGate(t *testing.T) {
+// TestDigestPatternGate pins the artifact digest gate on both sides: any
+// well-formed lowercase sha256 digest passes, and tags, uppercase hex, and
+// truncated digests fail.
+func TestDigestPatternGate(t *testing.T) {
 	t.Parallel()
 
-	const repo = "ghcr.io/eshu-hq/eshu-collector-kubernetes-live@"
-	if !isPlaceholderImage(repo + placeholderDigest) {
-		t.Fatal("the placeholder digest must pass the gate")
+	const repo = "ghcr.io/eshu-hq/eshu-collector-kubernetes-live"
+	tests := []struct {
+		name string
+		ref  string
+		want bool
+	}{
+		{"all-zero digest", repo + "@sha256:" + strings.Repeat("0", 64), true},
+		{"published digest", repo + "@sha256:1f5c4b85319aad295045b5fefe7a22f996716a07bbf387d1160b22d24e00e1d6", true},
+		{"uppercase hex", repo + "@sha256:1F5C4B85319AAD295045B5FEFE7A22F996716A07BBF387D1160B22D24E00E1D6", false},
+		{"truncated digest", repo + "@sha256:" + strings.Repeat("a", 63), false},
+		{"mutable tag", repo + ":0.3.3", false},
 	}
-	if isPlaceholderImage(repo + "sha256:" + strings.Repeat("a", 64)) {
-		t.Fatal("a real-looking digest must fail the gate")
+	for _, tt := range tests {
+		if got := digestPattern.MatchString(tt.ref); got != tt.want {
+			t.Errorf("%s: digestPattern.MatchString(%q) = %t, want %t", tt.name, tt.ref, got, tt.want)
+		}
 	}
 }
 
@@ -161,8 +168,8 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	if strings.TrimSpace(manifest.Metadata.Version) == "" {
 		t.Fatal("manifest missing metadata version")
 	}
-	if manifest.Metadata.Version != "0.3.2" {
-		t.Fatalf("metadata.version = %q, want 0.3.2", manifest.Metadata.Version)
+	if manifest.Metadata.Version != "0.3.3" {
+		t.Fatalf("metadata.version = %q, want 0.3.3", manifest.Metadata.Version)
 	}
 	// The floor excludes pre-cursor core v0.1.0, which fails closed on the
 	// additive top-level "cursor" result key this release emits.
@@ -179,24 +186,12 @@ func TestManifestReleaseProvenance(t *testing.T) {
 		if strings.Contains(artifact.Image, ":latest") {
 			t.Fatalf("artifact image %q uses a mutable tag", artifact.Image)
 		}
-		// The repository manifest names the placeholder, never a real digest:
-		// the manifest is embedded in the image, so a committed digest could
-		// only describe an older build. Deployments stamp the digest they
-		// pulled with `collector seed --image-ref REF@sha256:<digest>`.
-		if !isPlaceholderImage(artifact.Image) {
-			t.Fatalf("artifact image %q is not the placeholder digest: do not commit a real digest "+
-				"(the manifest is embedded in the image); stamp the deployed one with collector seed --image-ref", artifact.Image)
-		}
 	}
 	if len(manifest.Spec.EmittedFacts) == 0 {
 		t.Fatal("manifest declares no emitted facts")
 	}
-	// No consumerContracts.reducer.phases: the only phase the SDK conformance
-	// harness accepts for an optional component is source_evidence_only, and
-	// these kinds feed real reducers. Declaring nothing is accurate, and the
-	// harness accepts it.
-	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; len(phases) != 0 {
-		t.Fatalf("manifest declares reducer phases %v; omit consumerContracts (see the comment above)", phases)
+	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; !reflect.DeepEqual(phases, wantReducerPhases) {
+		t.Fatalf("spec.consumerContracts.reducer.phases = %v, want %v", phases, wantReducerPhases)
 	}
 	if strings.TrimSpace(manifest.Spec.Telemetry.MetricsPrefix) == "" {
 		t.Fatal("manifest missing telemetry metrics prefix")

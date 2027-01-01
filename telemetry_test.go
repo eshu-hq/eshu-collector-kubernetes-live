@@ -454,8 +454,8 @@ func TestClosedSetLabelAllowlists(t *testing.T) {
 func TestParseRequestTraceContextAndVersion(t *testing.T) {
 	t.Parallel()
 
-	if got := ComponentVersion(); got != "0.3.2" {
-		t.Fatalf("ComponentVersion() = %q, want 0.3.2", got)
+	if got := ComponentVersion(); got != "0.3.3" {
+		t.Fatalf("ComponentVersion() = %q, want 0.3.3", got)
 	}
 
 	valid := encodeTestRequest(t, func(doc map[string]any) {
