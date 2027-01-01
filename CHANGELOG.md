@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.3] - Unreleased
+
+### Changed
+
+- `manifest.yaml` declares `spec.consumerContracts.reducer.phases`
+  (`kubernetes_correlation`, `secrets_iam_trust_chain`), the core reducer
+  phases that consume the `kubernetes_live.*` facts.
+- The manifest artifact gate accepts any lowercase `@sha256:<64 hex>`
+  digest instead of only the all-zero placeholder, so a published image
+  digest can be committed. `collector seed --image-ref` still stamps the
+  deployed digest.
+
 ## [0.3.2] - 2026-12-28
 
 ### Added

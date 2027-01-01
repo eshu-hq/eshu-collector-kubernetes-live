@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,10 +18,20 @@ import (
 
 var digest64 = strings.Repeat("ab12", 16)
 
-// placeholderRef is the artifact image line value the repository manifest
-// carries.
-const placeholderRef = "ghcr.io/eshu-hq/eshu-collector-kubernetes-live@sha256:" +
-	"0000000000000000000000000000000000000000000000000000000000000000"
+// manifestImageLine matches the artifact image line of the embedded manifest.
+var manifestImageLine = regexp.MustCompile(`(?m)^[ \t]*image:[ \t]*(\S+)[ \t]*$`)
+
+// embeddedImageRef returns the artifact image reference the embedded manifest
+// carries, whatever digest is committed, so seed tests do not assume a
+// particular digest.
+func embeddedImageRef(t *testing.T) string {
+	t.Helper()
+	match := manifestImageLine.FindSubmatch(collector.ManifestYAML)
+	if match == nil {
+		t.Fatal("the embedded manifest has no artifact image line")
+	}
+	return string(match[1])
+}
 
 // hostileRefs must each exit non-zero and write nothing. They carry
 // characters that mean something to YAML, to a regexp replacement template, or
@@ -138,9 +149,9 @@ func TestSeedStampsTheDeployedDigest(t *testing.T) {
 	}
 }
 
-// TestSeedLeavesThePlaceholderUntouched proves the default: without a
-// reference the repository placeholder ships verbatim.
-func TestSeedLeavesThePlaceholderUntouched(t *testing.T) {
+// TestSeedLeavesTheCommittedImageUntouched proves the default: without a
+// reference the committed manifest image ships verbatim.
+func TestSeedLeavesTheCommittedImageUntouched(t *testing.T) {
 	t.Parallel()
 
 	dest, err := seedWith(t, "", "")
@@ -151,8 +162,8 @@ func TestSeedLeavesThePlaceholderUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(raw, []byte("image: "+placeholderRef+"\n")) {
-		t.Fatalf("seeded manifest lacks the placeholder image:\n%s", raw)
+	if !bytes.Contains(raw, []byte("image: "+embeddedImageRef(t)+"\n")) {
+		t.Fatalf("seeded manifest lacks the committed image:\n%s", raw)
 	}
 	if !bytes.Equal(raw, collector.ManifestYAML) {
 		t.Fatal("seeded manifest differs from the embedded manifest")

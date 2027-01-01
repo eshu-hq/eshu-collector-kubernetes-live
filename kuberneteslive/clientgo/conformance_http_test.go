@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -313,6 +314,17 @@ func collectHTTPConformanceResult(t *testing.T) sdk.Result {
 	return result
 }
 
+// coreRegistryReducerPhase maps each Kubernetes live fact kind to its exact
+// reducer_domain from eshu-hq/eshu specs/fact-kind-registry.v1.yaml
+// (families.kubernetes_live -> kubernetes_correlation; families.secrets_iam ->
+// secrets_iam_trust_chain; Refs eshu-hq/eshu#13817).
+func coreRegistryReducerPhase(kind string) string {
+	if strings.HasPrefix(kind, "kubernetes_live.") {
+		return "kubernetes_correlation"
+	}
+	return "secrets_iam_trust_chain"
+}
+
 func loadCheckedInConformanceInputs(t *testing.T) (conformance.Manifest, *conformance.CoreFactContext, []string, map[string]json.RawMessage) {
 	t.Helper()
 
@@ -320,7 +332,6 @@ func loadCheckedInConformanceInputs(t *testing.T) (conformance.Manifest, *confor
 	if err := yaml.Unmarshal(kubelive.ManifestYAML, &manifest); err != nil {
 		t.Fatalf("yaml.Unmarshal(ManifestYAML) error = %v", err)
 	}
-	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
 
 	reserved := make([]string, 0, len(manifest.Spec.EmittedFacts))
 	auths := make([]conformance.CoreFactAuthorization, 0, len(manifest.Spec.EmittedFacts))
@@ -335,7 +346,7 @@ func loadCheckedInConformanceInputs(t *testing.T) (conformance.Manifest, *confor
 		auths = append(auths, conformance.CoreFactAuthorization{
 			Kind:             family.Kind,
 			Emissions:        []conformance.CoreFactEmission{{CollectorKind: kubelive.CollectorKind, SchemaVersions: family.SchemaVersions}},
-			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
+			ReducerPhases:    []string{coreRegistryReducerPhase(family.Kind)},
 			PayloadSchemaRef: family.PayloadSchemaRef,
 		})
 	}

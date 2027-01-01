@@ -20,8 +20,8 @@ import (
 // the 500-line cap: the checked-in manifest and the schema and
 // full-harness checks.
 
-// proofManifest loads the checked-in manifest.yaml and declares the
-// source-evidence-only reducer phase required by fixture-mode conformance.
+// proofManifest loads the checked-in manifest.yaml unmodified so conformance
+// verifies its declared consumerContracts.reducer.phases directly.
 func proofManifest() conformance.Manifest {
 	raw, err := os.ReadFile("../manifest.yaml")
 	if err != nil {
@@ -31,14 +31,23 @@ func proofManifest() conformance.Manifest {
 	if err := yaml.Unmarshal(raw, &manifest); err != nil {
 		panic("parse ../manifest.yaml: " + err.Error())
 	}
-	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
 	return manifest
 }
 
-// proofCoreFacts authorizes this producer's exact emission coverage per
-// reserved kind: each kind lists the collector kind that emits it and the
-// schema versions it emits, with payload schemas resolved from the pinned
-// fixture pack.
+// coreRegistryReducerPhase maps each Kubernetes live fact kind to its exact
+// reducer_domain from eshu-hq/eshu specs/fact-kind-registry.v1.yaml
+// (families.kubernetes_live -> kubernetes_correlation; families.secrets_iam ->
+// secrets_iam_trust_chain; Refs eshu-hq/eshu#13817).
+func coreRegistryReducerPhase(kind string) string {
+	if strings.HasPrefix(kind, "kubernetes_live.") {
+		return "kubernetes_correlation"
+	}
+	return "secrets_iam_trust_chain"
+}
+
+// proofCoreFacts builds a test-local snapshot of core's fact-kind registry
+// (eshu-hq/eshu specs/fact-kind-registry.v1.yaml) authorizing each emitted
+// kind with its exact reducer_domain and fixturepack payload schema.
 func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.CoreFactContext, map[string]json.RawMessage) {
 	if t != nil {
 		t.Helper()
@@ -59,7 +68,7 @@ func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.C
 		authorizations = append(authorizations, conformance.CoreFactAuthorization{
 			Kind:             family.Kind,
 			Emissions:        emissions,
-			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
+			ReducerPhases:    []string{coreRegistryReducerPhase(family.Kind)},
 			PayloadSchemaRef: family.Kind,
 		})
 	}
@@ -119,6 +128,7 @@ func proofK8sManifest() (conformance.Manifest, *conformance.CoreFactContext, map
 	allFamilies := manifest.Spec.EmittedFacts
 	manifest.Spec.EmittedFacts = nil
 	manifest.Spec.CollectorKinds = []string{CollectorKind}
+	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{"kubernetes_correlation"}
 	for _, family := range allFamilies {
 		if strings.HasPrefix(family.Kind, "kubernetes_live.") {
 			manifest.Spec.EmittedFacts = append(manifest.Spec.EmittedFacts, family)
